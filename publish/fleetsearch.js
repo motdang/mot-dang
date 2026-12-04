@@ -199,6 +199,9 @@ const MAX_PAGE = 100;
 /* How deep a reader can go, and therefore how much a sort other than
  * relevance has to order: the same window either way. */
 const WINDOW = 1000;
+/* Counts stop here: the total and the side counts cover the best TOTAL_CAP
+ * matches, as far as a reader can page. Past it the page says 1,000+. */
+const TOTAL_CAP = WINDOW;
 const MAX_Q = 300;
 const CACHE_S = 600;
 /* Below this many results, a page the reader has narrowed offers the way back
@@ -928,9 +931,13 @@ export function sql(match, opts) {
   const binds = [matchFor(match, o)].concat(kf.binds);
   const where = ["fts MATCH ?"].concat(kf.where);
   const join = kf.where.length ? " JOIN keys q ON q.id = fts.rowid" : "";
-  /* The window count rides along with the rows: one statement answers both
-   * "which ten" and "how many altogether". */
-  const inner = `SELECT fts.rowid AS id, rank, count(*) OVER () AS total FROM fts${join}` +
+  /* How many altogether is its own statement, counted no further than
+   * TOTAL_CAP + 1. A window count(*) OVER () made D1 read every match again
+   * (ร้าน: 300,000 rows read against 199 without it), and D1 bills per row
+   * read. */
+  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM fts${join} WHERE ${where.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
+                  binds: binds.slice() };
+  const inner = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${n} OFFSET ${offset}`;
   const names = (o.names && o.names.length ? o.names : o.name ? [o.name] : []).filter(Boolean);
   const learned = o.learn && o.learn.size ? Array.from(o.learn).slice(0, 24) : [];
@@ -939,7 +946,7 @@ export function sql(match, opts) {
     /* Only rowid and rank inside the window: reading fts.title_s there pulled
      * the stored text of every match before the cut — 3.4 s on D1 for ร้าน
      * (80,478 matches) against 85 ms without it. The title comes from keys. */
-    const win = `SELECT fts.rowid AS id, rank, count(*) OVER () AS total FROM fts${join}` +
+    const win = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${RANK_WIN}`;
     const tb = [];
     let sc = rankScore(o, names, tb);
@@ -970,18 +977,18 @@ export function sql(match, opts) {
                    ` FROM (SELECT w.id, w.total, ${sc} AS sc FROM (${win}) w JOIN keys k ON k.id = w.id${lj}` +
                    ` ORDER BY sc, w.id LIMIT ${n} OFFSET ${offset}) f` +
                    ` JOIN pages p ON p.id = f.id JOIN keys k ON k.id = f.id ORDER BY f.sc, f.id`,
-             binds: tb.concat(binds) };   // the score's ? come first in the text
+             binds: tb.concat(binds), count };   // the score's ? come first in the text
   }
   if (sort === "rank") {
     return { text: `SELECT ${COLS}, f.total` +
                    ` FROM (${inner}) f JOIN pages p ON p.id = f.id JOIN keys k ON k.id = f.id` +
-                   ` ORDER BY f.rank`, binds };
+                   ` ORDER BY f.rank`, binds, count };
   }
   /* Any other order is taken over the window the reader can actually reach —
    * the best ${WINDOW} matches — not over one page of it and not over an
    * answer of 60,000 they can never page to. The ids are ordered through the
    * narrow keys table, so only the ten rows that survive are read whole. */
-  const win = `SELECT fts.rowid AS id, count(*) OVER () AS total FROM fts${join}` +
+  const win = `SELECT fts.rowid AS id, 0 AS total FROM fts${join}` +
               ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${WINDOW}`;
   /* Nearest orders the rows that answer the words — in the title or the
    * address — and puts the pages that only mention them after: "khao soi"
@@ -1002,6 +1009,7 @@ export function sql(match, opts) {
             ` JOIN pages p ON p.id = w.id JOIN keys k ON k.id = w.id` +
             ` ORDER BY w.g DESC, ${po && "w." + po}${orderBy(sort, o, "k", "p")}`,
       binds: [`{title_s url_s} : (${match})`].concat(pb, binds),
+      count,
     };
   }
   return {
@@ -1011,6 +1019,7 @@ export function sql(match, opts) {
           ` JOIN pages p ON p.id = w.id JOIN keys k ON k.id = w.id` +
           ` ORDER BY ${orderBy(sort, o, "k", "p")}`,
     binds,
+    count,
   };
 }
 
@@ -1136,7 +1145,8 @@ export function facetSql(match, opts, today) {
   return {
     text: `SELECT q.site, q.host, q.kind, q.sec, count(*) AS n, sum(q.lastmod >= ?) AS d7,` +
           ` sum(q.lastmod >= ?) AS d30, sum(q.lastmod >= ?) AS d365, ${sums.join(", ")}` +
-          ` FROM fts JOIN keys q ON q.id = fts.rowid WHERE ${["fts MATCH ?"].concat(kf.where).join(" AND ")}` +
+          ` FROM (SELECT rowid FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ${TOTAL_CAP}) m JOIN keys q ON q.id = m.rowid` +
+          (kf.where.length ? ` WHERE ${kf.where.join(" AND ")}` : "") +
           ` GROUP BY q.site, q.host, q.kind, q.sec`,
     binds: [day(7), day(30), day(365), matchFor(match, { ...o, sites: o.qsites || [] }), ...kf.binds],
   };
@@ -1204,7 +1214,7 @@ const FACETS_MAX = 300;
 
 async function run(db, match, opts, facets, today, st) {
   const main = sql(match, opts);
-  const stmts = [db.prepare(main.text).bind(...main.binds)];
+  const stmts = [db.prepare(main.text).bind(...main.binds), db.prepare(main.count.text).bind(...main.count.binds)];
   let fkey = null, groups = null;
   if (facets) {
     const f = facetSql(match, opts, today);
@@ -1213,16 +1223,17 @@ async function run(db, match, opts, facets, today, st) {
     if (hit && Date.now() - hit.at < CACHE_S * 1000) groups = hit.groups;
     else stmts.push(db.prepare(f.text).bind(...f.binds));
   }
-  const res = stmts.length > 1 ? await db.batch(stmts) : [await stmts[0].all()];
+  const res = await db.batch(stmts);
   const rows = (res[0].results) || [];
-  if (facets && !groups && res[1]) {
-    groups = res[1].results || [];
+  const n = rows.length ? Number(((res[1].results || [])[0] || {}).n || 0) : 0;
+  if (facets && !groups && res[2]) {
+    groups = res[2].results || [];
     if (FACETS.size >= FACETS_MAX) FACETS.delete(FACETS.keys().next().value);
     FACETS.set(fkey, { at: Date.now(), groups });
   }
   return {
     rows,
-    total: rows.length ? Number(rows[0].total) : 0,
+    total: n,
     facets: facets && groups ? facetsFrom(groups, st) : null,
   };
 }
@@ -2702,7 +2713,8 @@ async function answer(request, env, url, ctx, coreP, now) {
       : `<p class="note">ลองคำอื่น สะกดอีกแบบ หรือตัดคำออก · try another word, another spelling, or fewer words.</p>`;
     body += judgePanel(q, qm, snapOf(), false);
   } else {
-    body += `<p class="count">พบ ${num(total)} หน้า · ${num(total)} pages found${total > MAX_PAGE * st.n ? ` · แสดง ${num(MAX_PAGE * st.n)} แรก · first ${num(MAX_PAGE * st.n)} shown` : ""}</p>`;
+    const shown = total > TOTAL_CAP ? `${num(TOTAL_CAP)}+` : num(total);
+    body += `<p class="count">พบ ${shown} หน้า · ${shown} pages found${total > MAX_PAGE * st.n ? ` · แสดง ${num(MAX_PAGE * st.n)} แรก · first ${num(MAX_PAGE * st.n)} shown` : ""}</p>`;
     if (note) body += `<p class="note">${esc(note)}</p>`;
     body += judgePanel(q, qm, snapOf(), rows.length > 0);
     if (st.sort !== "rank" && total > WINDOW) {
