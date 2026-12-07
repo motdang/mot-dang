@@ -46,6 +46,12 @@ bucket_name = "mot-dang-site"
 binding = "TRAFFIC"
 dataset = "traffic_eye"
 
+# The search bar's own log (Nan, 2026-12-07): /find, /search and the result
+# feedback rows, out of traffic_eye, read with search_log.py.
+[[analytics_engine_datasets]]
+binding = "SEARCH_LOG"
+dataset = "search_eye"
+
 # The fleet search index (fleetsearch/README.md): every page of every site on
 # the roster, in FTS5. Filled by `python3 fleetsearch/load.py --remote` — a
 # content step, like deploy.py; the Worker only changes when the query or the
