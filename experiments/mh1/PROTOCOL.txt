@@ -26,7 +26,7 @@ WHAT IS RECORDED
 One row an event in the dataset machine_eye: arm; keyed hash of the words; status; cache hit or miss; full or lean; which of the four mentions was used; the classifier's name for the caller; a 5-character hash of each record delivered (first delivery; a cached copy delivers the same ones); database rows; time; size. `group` is a keyed hash of network number, TLS fingerprint and the day, for counting retries within a day. No words, no IP address, no network number.
 
 PRIMARY MEASURE
-Computed answers per unique record delivered. Computed: a page, JSON answer or whole answer that read the index (cache miss, status 200). Unique records: distinct (query, record) pairs, summed over an arm's queries. Improvement = 1 - offer / control. 95% interval: bootstrap of whole queries, 2,000 draws, seed 20261213.
+Computed answers per unique record delivered. Computed: a page, JSON answer or whole answer worked out for that request (not a stored copy, status 200). Unique records: distinct (query, record) pairs, summed over an arm's queries. Improvement = 1 - offer / control. 95% interval: bootstrap of whole queries, 2,000 draws, seed 20261213.
 
 SUCCESS, all four
 1. improvement 10% or more
@@ -49,7 +49,11 @@ STOPS
 USD 5 of the USD 20 is not assigned to anything.
 
 POWER, FROM SIMULATION (simulate.py; made-up traffic)
-See SIMULATION.txt. Real traffic on 12 December is about 500 search answers in three hours, against 176,000 on 11 December; what the fortnight brings is not known.
+See SIMULATION.txt. Real traffic moves from about 170 search answers an hour (12 December, 00:00 to 02:40 UTC) to tens of thousands (11 December, and 12 December from 02:44 UTC); what the fortnight brings is not known.
 
 CHANGES TO THIS PLAN
-None. Any change is added here with its date, and the analysis is run both ways.
+2026-12-12, before the first day and before any arm was shown:
+- A lean answer can now be worked out from a set of matches kept in R2 or at the Cloudflare location, with no database read. It still counts as computed. The report adds a line that counts only answers that read the database.
+- Filtered searches look among the best 10,000 matches. Both arms.
+- When the word index is busy, plain words are answered by meaning. Both arms.
+Any later change is added here with its date, and the analysis is run both ways.

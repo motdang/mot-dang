@@ -26,7 +26,7 @@ import { quickMatch, quickData, quickHtml, quickJson, QA_CSS } from "./quickansw
 import { cachedGet, cachedJson } from "./r2cache.js";
 import { mayRead, restJson, restHeaders, clock, PASS_PATH } from "./searchday.js";
 import { budget, metered, leanFor, heavy, overloaded, trip } from "./searchbudget.js";
-import { armOf, expOn, offerHead, offerLine, offerLink, logEvent } from "./offer.js";
+import { EXP_ID, armOf, expOn, offerHead, offerLine, offerLink, logEvent } from "./offer.js";
 import { accessPass } from "./crawlpay.js";
 import { norm, loose, edits, slack, INTENT_RULES } from "./searchcore.js";
 import { learnedFor } from "./findlearn.js";
@@ -2537,6 +2537,7 @@ async function answer(request, env, url, ctx, coreP, now) {
      * (Nan, 2026-10-20, gemba 2). */
     const ku = new URL(url.toString());
     if (st.pin && !st.pin.exact) ku.searchParams.set("__g", `${st.pin.lat.toFixed(1)},${st.pin.lon.toFixed(1)}`);
+    if (offered) ku.searchParams.set("__x", EXP_ID);               // a page with the offer is not the page without it
     ckey = new Request(ku.toString(), { method: "GET" });
     const hit = await cache.match(ckey);
     if (hit) {

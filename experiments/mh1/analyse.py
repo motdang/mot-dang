@@ -31,7 +31,7 @@ def keep(e):
 
 
 def computed(e):
-    """An answer that read the index: a page, a JSON answer or a whole answer, not from a cache."""
+    """An answer worked out for this request: a page, a JSON answer or a whole answer, not a stored copy."""
     return e["kind"] in ("page", "json", "all") and e["cache"] == "miss" and int(e["status"]) == 200
 
 
@@ -46,7 +46,7 @@ def by_query(events):
     for e in events:
         if not keep(e):
             continue
-        q = Q.setdefault((e["arm"], e["qh"]), dict(comp=0, page_comp=0, all_comp=0, rows=0, answers=0, asks402=0, hits=0, err=0,
+        q = Q.setdefault((e["arm"], e["qh"]), dict(comp=0, page_comp=0, all_comp=0, rows=0, answers=0, asks402=0, hits=0, err=0, db=0,
                                                     all=0, all_offer=0, recs=set(), page_recs=set(), usd=0.0, lean=0))
         w = e.get("w", 1) or 1
         st = int(e["status"])
@@ -64,6 +64,7 @@ def by_query(events):
             q["all_offer"] += w * (e["via"] in OFFER_VIAS)
         if computed(e):
             q["comp"] += w
+            q["db"] += w * (e["rows"] > 0)
             q["all_comp" if e["kind"] == "all" else "page_comp"] += w
             r = recs(e)
             q["recs"].update(r)
@@ -73,7 +74,7 @@ def by_query(events):
 
 
 def arm_rows(Q, arm):
-    return [(v["comp"], len(v["recs"]), v["page_comp"], len(v["page_recs"]), v["usd"], v["answers"]) for (a, _), v in Q.items() if a == arm]
+    return [(v["comp"], len(v["recs"]), v["page_comp"], len(v["page_recs"]), v["usd"], v["answers"], v["db"]) for (a, _), v in Q.items() if a == arm]
 
 
 def ratio(rows, i=0, j=1):
@@ -118,7 +119,7 @@ def verdict(Q):
         v = "NOT SHOWN: the rule is not met"
     return dict(improvement=e, lo=lo, hi=hi, shown=shown, uses=uses, queries_with_all=quse, adoption=adoption, records_kept=served, verdict=v,
                 subst=effect(off, con, 2, 3), subst_ci=boot(off, con, i=2, j=3), pages_per_query=(sum(r[2] for r in off) / len(off) if off else 0, sum(r[2] for r in con) / len(con) if con else 0),
-                usd_effect=effect(off, con, 4, 1))
+                usd_effect=effect(off, con, 4, 1), db_effect=effect(off, con, 6, 1), db_ci=boot(off, con, i=6, j=1))
 
 
 def pct(x):
@@ -143,6 +144,7 @@ def report(events):
     line("computed answers", S("comp"))
     line("  results pages and JSON", S("page_comp"))
     line("  whole answers", S("all_comp"))
+    line("  of the computed, read the database", S("db"))
     line("from the cache", S("hits"))
     line("5xx", S("err"))
     line("lean answers", S("lean"))
@@ -161,6 +163,7 @@ def report(events):
     p("Records a query got, offer at least 90%% of control: %s" % ("yes" if v["records_kept"] else "no"))
     p("Without whole answers on either side (did page reading fall?): %s  (95%% %s to %s); computed pages per query %.2f and %.2f" %
       (pct(v["subst"]), pct(v["subst_ci"][0]), pct(v["subst_ci"][1]), *v["pages_per_query"]))
+    p("Only answers that read the database: %s  (95%% %s to %s)" % (pct(v["db_effect"]), pct(v["db_ci"][0]), pct(v["db_ci"][1])))
     p("Counted cost per unique record: %s lower" % pct(v["usd_effect"]))
     p("RESULT   " + v["verdict"])
     p("")

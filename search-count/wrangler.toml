@@ -24,8 +24,8 @@ VEC_DAY = "5000"              # meaning searches a day (embedding + vector), the
 SEARCH_MODE = "auto"          # EMERGENCY: "lean" or "static" forces it everywhere within a minute
 # THE EXPERIMENT (publish/offer.js). "off" stops it within a minute; it also
 # stops at EXP_UNTIL and when the offered route's counted cost reaches EXP_USD.
-EXP = "off"
-EXP_UNTIL = ""
+EXP = "on"
+EXP_UNTIL = "2026-12-27T00:00:00Z"
 EXP_USD = "15"
 # THE CEILING OF SEARCHES (src/count.js), kept for an emergency. 0 = off; a
 # number turns it on: that many searches a day, then PAST.

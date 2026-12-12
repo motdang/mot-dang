@@ -69,7 +69,7 @@ console.log("the day's rows, at the counter");
   ok(spend(store, { ...cfg, EXP: "off", EXP_USD: "999" }, {}, T).exp === false, "and when it is switched off");
   ok(spend(store, { ...cfg, SEARCH_MODE: "static" }, {}, T + 5 * 864e5).mode === "static", "SEARCH_MODE forces a mode");
   ok(spend(store, cfg, { rows: -5 }, T + 6 * 864e5).rows === 0 && spend(store, cfg, { rows: "x" }, T + 6 * 864e5).rows === 0, "a bad number counts nothing");
-  ok(spend(store, cfg, { trips: 1 }, T + 8 * 864e5).mode === "lean" && spend(store, cfg, {}, T + 8 * 864e5 + 119e3).mode === "lean" && spend(store, cfg, {}, T + 8 * 864e5 + 121e3).mode === "full", "an overload heard from one isolate: lean everywhere for two minutes");
+  ok(spend(store, cfg, { trips: 1 }, T + 8 * 864e5).mode === "lean" && spend(store, cfg, {}, T + 8 * 864e5 + 119e3).mode === "lean" && spend(store, cfg, {}, T + 8 * 864e5 + 121e3).mode === "tight" && spend(store, cfg, {}, T + 8 * 864e5 + 31 * 60e3).mode === "full", "an overload heard from one isolate: lean everywhere for two minutes, tight for thirty, then full");
   ok(limits({ ROWS_DAY: "750000000", ROWS_DAY_FIRST: "400000000", ROWS_FROM: "2026-12-30T00:00:00Z" }, T).rows === 4e8 &&
      limits({ ROWS_DAY: "750000000", ROWS_DAY_FIRST: "400000000", ROWS_FROM: "2026-12-30T00:00:00Z" }, Date.parse("2026-12-31T00:00:00Z")).rows === 7.5e8, "December's smaller number, then the ordinary one");
   ok(expUsd(1e9, 0) === 1, "a billion rows is a dollar");

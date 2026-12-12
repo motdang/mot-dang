@@ -23,6 +23,9 @@ export const expUsd = (rows, calls) => rows * 1e-9 + calls * (60 * 0.02e-6 + 0.3
 
 /** store: get(k), add(k, n), day(), reset(day) (keeps "x:" keys). */
 const CALM = 120e3;            // the whole search stays lean this long after an overload is heard
+const WARY = 30 * 60e3;        // and "tight" this long: filtered searches lean, plain ones full. Going
+                               // straight back to full let the same flood of filter links overload it
+                               // again every two to four minutes (2026-12-12, 03:12 to 03:25 UTC)
 export function spend(store, env, { rows = 0, vec = 0, exp = 0, expCalls = 0, trips = 0 } = {}, now = Date.now()) {
   const day = dayOf(now);
   if (store.day() !== day) store.reset(day);
@@ -32,10 +35,10 @@ export function spend(store, env, { rows = 0, vec = 0, exp = 0, expCalls = 0, tr
   if (n(vec)) store.add("vec", n(vec));
   if (n(exp)) store.add("x:rows", n(exp));
   if (n(expCalls)) store.add("x:calls", n(expCalls));
-  if (n(trips)) { store.add("trips", n(trips)); store.calm = now + CALM; }
+  if (n(trips)) { store.add("trips", n(trips)); store.calm = now + CALM; store.wary = now + WARY; }
   const R = store.get("rows"), V = store.get("vec");
   const usd = expUsd(store.get("x:rows"), store.get("x:calls"));
-  const mode = L.mode !== "auto" ? L.mode : R >= L.hard ? "static" : R >= L.rows ? "lean" : now < (store.calm || 0) ? "lean" : R >= L.tight ? "tight" : "full";
+  const mode = L.mode !== "auto" ? L.mode : R >= L.hard ? "static" : R >= L.rows ? "lean" : now < (store.calm || 0) ? "lean" : R >= L.tight || now < (store.wary || 0) ? "tight" : "full";
   return { mode, calm: now < (store.calm || 0), vec: V < L.vec, ceiling: L.ceiling, rows: R, vecs: V, trips: store.get("trips"), limit: L.rows, hard: L.hard,
            exp: L.expOn && now < L.expUntil && usd < L.expUsd, expUsd: Math.round(usd * 1e4) / 1e4 };
 }
