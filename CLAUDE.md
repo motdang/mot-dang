@@ -147,16 +147,6 @@ Rules that bite:
   by feel, **flag rather than delete**, and are printed on the page. The
   asymmetry is the argument: a good row wrongly flagged only loses its seat
   in the nearest list; a bad pin left alone sends somebody twenty kilometres.
-- **NEVER MODEL A HAZARD WHEN THE STATE PUBLISHES ITS OWN THRESHOLD.** WO-57
-  item 5 was proposed as a flood layer over the SRTM terrain cache and that
-  was refused on its own numbers — z12, ~38 m a cell, ±5–10 m vertical, which
-  cannot tell one soi from the next and would have answered "does my house
-  flood". The RID's hourly gauge feed carries **level_limit on every row**
-  (P.1 Nawarat = 3.70 m), so /nam.html compares a reading to the station's
-  own limit and models nothing. Same rule on /foon.html: the PCD bands come
-  from `importers/make_air.py`, imported and never retyped. No page in this
-  family forecasts, advises or names a crest — `tests/test_hazard.py` holds
-  it, and it can tell a forecast from a refusal to forecast.
 - **A PAGE IS A RECORD, NOT A PAMPHLET — count before you add a sentence.**
   Nan, 2026-09-02: *"a lot of shit that is printed on the page should actually
   be a tool tip at most."* The gemba behind WO-52: **33 blocks are 71.6% of
@@ -223,7 +213,8 @@ Rules that bite:
 - Banned words in copy and code comments: "load-bearing", "honest" (user rule).
 - Wording stays auspicious — no ominous names/labels in nav or titles.
 - Ant rank is 0–9, one per field present (`ANT_FIELDS` in build.py). Unweighted,
-  and no advertiser moves it — Nan's call, and the reason it is worth anything:
+  and no advertiser moves it today (written by a session 2026-09-07; Nan's 2026-09-05
+  decision was a marked box and affiliate links, with no word on rank):
   a reader can count the same nine off the page. The freshness ant needs a human
   touch, not a bulk crawl.
 - `wat.svg` stands in only for `wat`/`sights`; everything else gets `ant.svg`.

@@ -128,7 +128,7 @@ def find(base: str, q: str, snap: dict | None = None, n: int = 50) -> dict:
     if snap and snap.get("near"):
         p["near"] = f"{snap['near'][0]},{snap['near'][1]}"
     url = f"{base}/find?{urllib.parse.urlencode(p)}"
-    req = urllib.request.Request(url, headers={"user-agent": UA, "cache-control": "no-cache"})
+    req = urllib.request.Request(url, headers={"user-agent": UA, "cache-control": "no-cache", "x-nanobot-test": "judged"})
     for wait in (0, 5, 20):
         time.sleep(wait)
         try:

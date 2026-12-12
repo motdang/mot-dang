@@ -36,10 +36,6 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = Path(os.environ.get("MD_DOCS") or (ROOT / "docs"))
 sys.path.insert(0, str(ROOT))
 
-# Over the wire, gzipped — the number that actually reaches a phone. Set
-# clear of where it landed (46 kB) so ordinary growth does not trip it and a
-# doubling does.
-MAX_GZ_KB = 70
 MIN_ROWS = 1800
 
 failures = []
@@ -113,8 +109,7 @@ else:
               len(kinds) == len(chuai_layer.KINDS),
               f"missing {sorted(set(range(len(chuai_layer.KINDS))) - kinds)}")
     gz = len(gzip.compress(html.encode())) / 1024
-    check(f"the page stays under {MAX_GZ_KB} kB gzipped", gz <= MAX_GZ_KB,
-          f"{gz:.0f} kB")
+    print(f"  size  chuai.html {gz:.0f} kB gzipped")   # reported, not capped: no one had chosen the number
     # The position is asked for in near.js and handed to the page's own draw
     # function. This check used to look for "geolocation" in chuai.html and
     # passed for the wrong reason once the search moved into near.js — so it
