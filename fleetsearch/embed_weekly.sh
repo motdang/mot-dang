@@ -3,10 +3,11 @@
 # (b) 2026-10-13). Runs embed.py, incremental: pages whose text has not changed
 # since the last run are skipped, so a week of new pages costs pennies. One row
 # per run in ~/.claude/state/find-embed.tsv. Skips while a D1 load is running.
-# Needs the Mac: wrangler's sign-in (cfauth) is the only Cloudflare credential
-# for D1 and Vectorize, and it is not on motdang-build.
+# Uses the account token (cfenv): the wrangler sign-in expired 2026-11-11 and the runs
+# of 11-15 to 12-06 failed without it. The token is on the Mac, not on motdang-build.
 export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 cd "${0:A:h}/.." || exit 1
+eval "$("$HOME/.claude/bin/cfenv" 2>/dev/null)"
 TSV="$HOME/.claude/state/find-embed.tsv"
 [[ -f "$TSV" ]] || printf 'date\tminutes\tresult\n' > "$TSV"
 if pgrep -f 'fleetsearch/(crawl|thumbs|load)\.py' >/dev/null; then
