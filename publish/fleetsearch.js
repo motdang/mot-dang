@@ -835,6 +835,7 @@ export function matchFor(match, o) {
  * The set is the same RANK_WIN rows as plain rank, and RANK_WIN is a multiple
  * of every page size, so paging past it neither repeats nor skips a row. */
 const RANK_WIN = 200;
+const FILTER_WIN = 10000;
 const NEAR_FREE = 0.002;      // degrees², ~5 km
 const NEAR_HALF = 0.07;       // degrees², the weight halves ~30 km out
 const NEAR_BONUS = 1.6;       // a pinned row within ~5 km, against an unpinned one
@@ -936,15 +937,21 @@ export function sql(match, opts) {
   if (SORTS[sort].needsEvents && !o.today) sort = "rank";
   const kf = keyFilters(o);
   const binds = [matchFor(match, o)].concat(kf.binds);
-  const where = ["fts MATCH ?"].concat(kf.where);
-  const join = kf.where.length ? " JOIN keys q ON q.id = fts.rowid" : "";
+  /* A filter is looked for among the best FILTER_WIN matches. Over every match
+   * of a common word it read 157,820 rows in 304 ms (เชียงใหม่ with a section,
+   * 2026-12-12), and one results page asks three times. The map's box is left
+   * whole: its places are chosen by where they stand, not by how well they match. */
+  const bound = kf.where.length > 0 && !o.bbox;
+  const where = (bound ? [] : ["fts MATCH ?"]).concat(kf.where);
+  const from = bound ? `(SELECT rowid, rank FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ${FILTER_WIN}) fts JOIN keys q ON q.id = fts.rowid`
+                     : "fts" + (kf.where.length ? " JOIN keys q ON q.id = fts.rowid" : "");
   /* How many altogether is its own statement, counted no further than
    * TOTAL_CAP + 1. A window count(*) OVER () made D1 read every match again
    * (ร้าน: 300,000 rows read against 199 without it), and D1 bills per row
    * read. */
-  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM fts${join} WHERE ${where.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
+  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM ${from} WHERE ${where.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
                   binds: binds.slice() };
-  const inner = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
+  const inner = `SELECT fts.rowid AS id, rank, 0 AS total FROM ${from}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${n} OFFSET ${offset}`;
   const names = (o.names && o.names.length ? o.names : o.name ? [o.name] : []).filter(Boolean);
   const learned = o.learn && o.learn.size ? Array.from(o.learn).slice(0, 24) : [];
@@ -953,7 +960,7 @@ export function sql(match, opts) {
     /* Only rowid and rank inside the window: reading fts.title_s there pulled
      * the stored text of every match before the cut — 3.4 s on D1 for ร้าน
      * (80,478 matches) against 85 ms without it. The title comes from keys. */
-    const win = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
+    const win = `SELECT fts.rowid AS id, rank, 0 AS total FROM ${from}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${RANK_WIN}`;
     const tb = [];
     let sc = rankScore(o, names, tb);
@@ -995,7 +1002,7 @@ export function sql(match, opts) {
    * the best ${WINDOW} matches — not over one page of it and not over an
    * answer of 60,000 they can never page to. The ids are ordered through the
    * narrow keys table, so only the ten rows that survive are read whole. */
-  const win = `SELECT fts.rowid AS id, 0 AS total FROM fts${join}` +
+  const win = `SELECT fts.rowid AS id, 0 AS total FROM ${from}` +
               ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${WINDOW}`;
   /* Nearest orders the rows that answer the words — in the title or the
    * address — and puts the pages that only mention them after: "khao soi"
