@@ -22,7 +22,8 @@ export function limits(env, now) {
 export const expUsd = (rows, calls) => rows * 1e-9 + calls * (60 * 0.02e-6 + 0.3e-6 + 0.25e-6);
 
 /** store: get(k), add(k, n), day(), reset(day) (keeps "x:" keys). */
-export function spend(store, env, { rows = 0, vec = 0, exp = 0, expCalls = 0 } = {}, now = Date.now()) {
+const CALM = 120e3;            // the whole search stays lean this long after an overload is heard
+export function spend(store, env, { rows = 0, vec = 0, exp = 0, expCalls = 0, trips = 0 } = {}, now = Date.now()) {
   const day = dayOf(now);
   if (store.day() !== day) store.reset(day);
   const L = limits(env, now);
@@ -31,9 +32,10 @@ export function spend(store, env, { rows = 0, vec = 0, exp = 0, expCalls = 0 } =
   if (n(vec)) store.add("vec", n(vec));
   if (n(exp)) store.add("x:rows", n(exp));
   if (n(expCalls)) store.add("x:calls", n(expCalls));
+  if (n(trips)) { store.add("trips", n(trips)); store.calm = now + CALM; }
   const R = store.get("rows"), V = store.get("vec");
   const usd = expUsd(store.get("x:rows"), store.get("x:calls"));
-  const mode = L.mode !== "auto" ? L.mode : R >= L.hard ? "static" : R >= L.rows ? "lean" : R >= L.tight ? "tight" : "full";
-  return { mode, vec: V < L.vec, ceiling: L.ceiling, rows: R, vecs: V, limit: L.rows, hard: L.hard,
+  const mode = L.mode !== "auto" ? L.mode : R >= L.hard ? "static" : R >= L.rows ? "lean" : now < (store.calm || 0) ? "lean" : R >= L.tight ? "tight" : "full";
+  return { mode, calm: now < (store.calm || 0), vec: V < L.vec, ceiling: L.ceiling, rows: R, vecs: V, trips: store.get("trips"), limit: L.rows, hard: L.hard,
            exp: L.expOn && now < L.expUntil && usd < L.expUsd, expUsd: Math.round(usd * 1e4) / 1e4 };
 }

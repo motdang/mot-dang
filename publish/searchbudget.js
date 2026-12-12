@@ -8,8 +8,9 @@
  *   full     as always: about 6,000 rows for ten results
  *   tight    past 60% of the day's rows: a search with piled filters, another
  *            order or a deep page is answered lean; a plain one stays full
- *   lean     past 100%: every search is answered lean, about 500 rows: the
- *            same words and results, without side counts and meaning search
+ *   lean     past 100%, or while the database says it is overloaded: one read
+ *            of 4,000 rows for the words, kept for six hours; filters, orders
+ *            and pages are worked out from it in the Worker (leanRun)
  *   static   past the hard limit: no database; the page links the files
  *
  * Nobody is asked for a check and nobody is turned away before "static".
@@ -19,7 +20,7 @@
  * 30 billion rows a day) that is some 16 million rows, USD 0.016. */
 const LAG = 45e3, STEP = 2e6, SLOW = 800, STALE = 600e3, BREAK_MS = 30e3;
 
-const START = () => ({ s: null, at: 0, rows: 0, vec: 0, exp: 0, expCalls: 0, busy: null, trip: 0 });
+const START = () => ({ s: null, at: 0, rows: 0, vec: 0, exp: 0, expCalls: 0, busy: null, trip: 0, trips: 0 });
 let B = START();
 export function forgetBudget() { B = START(); }                          // tests
 
@@ -27,8 +28,8 @@ const OFFLINE = { mode: "lean", vec: false, exp: false, ceiling: false };
 const UNBOUND = { mode: "full", vec: true, exp: false, ceiling: false };
 
 async function report(env, now) {
-  const sent = { rows: B.rows, vec: B.vec, exp: B.exp, expCalls: B.expCalls };
-  B.rows = 0; B.vec = 0; B.exp = 0; B.expCalls = 0;
+  const sent = { rows: B.rows, vec: B.vec, exp: B.exp, expCalls: B.expCalls, trips: B.trips };
+  B.rows = 0; B.vec = 0; B.exp = 0; B.expCalls = 0; B.trips = 0;
   let timer;
   try {
     const day = env.SEARCH_DAY.get(env.SEARCH_DAY.idFromName("motdang.net"), { locationHint: "apac" });
@@ -37,7 +38,7 @@ async function report(env, now) {
     B.s = s; B.at = now;
   } catch (e) {
     /* not heard: the numbers go out with the next report */
-    B.rows += sent.rows; B.vec += sent.vec; B.exp += sent.exp; B.expCalls += sent.expCalls;
+    B.rows += sent.rows; B.vec += sent.vec; B.exp += sent.exp; B.expCalls += sent.expCalls; B.trips += sent.trips;
     console.error("search-budget", String(e && e.message || e).slice(0, 120));
     B.at = now - LAG + 5e3;                                              // asked again in 5 s
   } finally { clearTimeout(timer); B.busy = null; }
@@ -46,12 +47,12 @@ async function report(env, now) {
 /** { mode, vec, exp, ceiling } for a search about to run. */
 export async function budget(env, ctx, now = Date.now()) {
   if (!env || !env.SEARCH_DAY) return UNBOUND;
-  if (now - B.at > LAG || B.rows > STEP) {
+  if (now - B.at > LAG || B.rows > STEP || (B.trips && now - B.at > 5e3)) {
     const p = B.busy || (B.busy = report(env, now));
     if (!B.s || now - B.at > STALE) await p;
     else if (ctx) ctx.waitUntil(p);
   }
-  const s = B.s || OFFLINE;
+  const s = B.s && B.s.calm ? { ...B.s, tripped: true } : B.s || OFFLINE;
   if (now - B.trip < BREAK_MS && s.mode !== "static") return { ...s, mode: "lean", vec: false, tripped: true };
   return s;
 }
@@ -59,9 +60,10 @@ export async function budget(env, ctx, now = Date.now()) {
 /** What is known without asking: for an answer that reads no database (the 402). */
 export const expKnownOff = () => !!(B.s && B.s.exp === false);
 
-/** D1 said it is overloaded: lean answers in this isolate for half a minute. */
-export function trip(now = Date.now()) { B.trip = now; }
-export const overloaded = (msg) => /overloaded|too many requests|timed? ?out|queued|reset because/i.test(String(msg));
+/** D1 said it is overloaded: lean answers in this isolate for half a minute, and
+ *  everywhere for two once the counter has heard (search-count/src/budget.js). */
+export function trip(now = Date.now()) { B.trip = now; B.trips++; }
+export const overloaded = (msg) => /overloaded|too many (requests|resources)|timed? ?out|queued|reset because/i.test(String(msg));
 
 export function spent({ rows = 0, vec = 0, exp = 0, expCalls = 0 }) {
   B.rows += rows; B.vec += vec; B.exp += exp; B.expCalls += expCalls;

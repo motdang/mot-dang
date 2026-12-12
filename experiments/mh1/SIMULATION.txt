@@ -1,0 +1,13 @@
+SIMULATED. 20 runs each; 300 bootstrap draws a run.
+
+world                                             mean   success    CI > 0  covers 0  no adopt
+nobody takes it, 500 queries                     -4.9%        0%        5%       85%        0%
+nobody takes it, 4,000 queries                   -0.4%        0%        0%      100%      100%
+1% take it and read on, 4,000                     4.6%        0%       15%       85%        0%
+5% take it and read on, 4,000                    15.9%       75%       75%       25%        0%
+5% take it and stop reading, 4,000               22.6%       95%       95%        5%        0%
+5% take it and stop reading, 500                 12.2%        0%       15%       85%        0%
+20% take it and stop reading, 500                55.6%       95%       95%        5%        0%
+python3 simulate.py 20  351.17s user 3.53s system 95% cpu 6:10.12 total
+
+[exited with code 0]

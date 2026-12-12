@@ -206,9 +206,9 @@ const WINDOW = 1000;
 /* Counts stop here: the total and the side counts cover the best TOTAL_CAP
  * matches, as far as a reader can page. Past it the page says 1,000+. */
 const TOTAL_CAP = WINDOW;
-/* A lean answer (searchbudget.js): ranked inside the best LEAN_WIN matches,
- * counted no further than LEAN_CAP, without side counts or meaning search. */
-const LEAN_WIN = 100, LEAN_CAP = 200;
+/* A lean answer (searchbudget.js, leanRun below) works inside the best SET_N
+ * matches for the words. */
+const SET_N = 1000, SET_KEEP_S = 6 * 3600;
 const MAX_Q = 300;
 const CACHE_S = 600;
 /* Below this many results, a page the reader has narrowed offers the way back
@@ -942,20 +942,19 @@ export function sql(match, opts) {
    * TOTAL_CAP + 1. A window count(*) OVER () made D1 read every match again
    * (ร้าน: 300,000 rows read against 199 without it), and D1 bills per row
    * read. */
-  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM fts${join} WHERE ${where.join(" AND ")} LIMIT ${(o.lean ? LEAN_CAP : TOTAL_CAP) + 1})`,
+  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM fts${join} WHERE ${where.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
                   binds: binds.slice() };
   const inner = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${n} OFFSET ${offset}`;
   const names = (o.names && o.names.length ? o.names : o.name ? [o.name] : []).filter(Boolean);
   const learned = o.learn && o.learn.size ? Array.from(o.learn).slice(0, 24) : [];
   const pinned = o.pins && o.pins.size ? Array.from(o.pins).slice(0, 8) : [];
-  const rankWin = o.lean ? LEAN_WIN : RANK_WIN;
-  if (sort === "rank" && offset < rankWin) {
+  if (sort === "rank" && offset < RANK_WIN) {
     /* Only rowid and rank inside the window: reading fts.title_s there pulled
      * the stored text of every match before the cut — 3.4 s on D1 for ร้าน
      * (80,478 matches) against 85 ms without it. The title comes from keys. */
     const win = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
-                ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${rankWin}`;
+                ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${RANK_WIN}`;
     const tb = [];
     let sc = rankScore(o, names, tb);
     /* What people tapped for these words (findlearn.js): a bounded multiplier
@@ -997,7 +996,7 @@ export function sql(match, opts) {
    * answer of 60,000 they can never page to. The ids are ordered through the
    * narrow keys table, so only the ten rows that survive are read whole. */
   const win = `SELECT fts.rowid AS id, 0 AS total FROM fts${join}` +
-              ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${o.lean ? LEAN_CAP : WINDOW}`;
+              ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${WINDOW}`;
   /* Nearest orders the rows that answer the words — in the title or the
    * address — and puts the pages that only mention them after: "khao soi"
    * nearest was a fishball shop, a ramen bar and a cooking school. */
@@ -1244,6 +1243,83 @@ async function run(db, match, opts, facets, today, st) {
     total: n,
     facets: facets && groups ? facetsFrom(groups, st) : null,
   };
+}
+
+/* ------------------------------------------------------------ the lean answer
+ * ONE READ FOR ALL THE FILTERS OF A QUERY (2026-12-12). A scraper walks every
+ * combination of site, type, section, date and has-filters for the same words,
+ * and each one was three full-text queries; on 11 and 12 December that had D1
+ * refusing two searches in three, people's among them. Here the best SET_N
+ * matches for the words are read once (4,000 rows at most), kept at the Cloudflare
+ * location for six hours under the index's date, and every filter, order, page
+ * and side count is worked out from them in the Worker. When a filter leaves less
+ * than a page of a set that was cut, the database is asked once more with the
+ * filter, unless it has just said it is overloaded. */
+let SET_VER = "", SET_VER_AT = 0;
+export function leanPick(all, o, day) {
+  const mask = (o.has || []).reduce((m, h) => (HAS[h] && h !== "events" ? m | HAS[h] : m), 0);
+  const open = new Set(o.open || []);
+  return all.filter((r) => (!o.from || r.lastmod >= o.from) && (!o.to || r.lastmod <= o.to) && (!o.kind || r.kind === o.kind) &&
+    (!o.sec || r.sec === o.sec) && (!o.site || o.site === r.site || o.site === r.host) &&
+    (!o.bbox || (r.lat != null && r.lat >= o.bbox[1] && r.lat <= o.bbox[3] && r.lon >= o.bbox[0] && r.lon <= o.bbox[2])) &&
+    (Number(r.has || 0) & mask) === mask && (!(o.has || []).includes("events") || ((r.has & HAS.events) && r.evu >= day)) &&
+    (!(o.has || []).includes("open") || open.has(Number(r.sk))));
+}
+export function leanOrder(rows, o, day) {
+  const out = rows.slice(), far = (r) => (r.lat == null || !o.pin ? Infinity : metres(o.pin, { lat: Number(r.lat), lon: Number(r.lon) }));
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  if (o.sort === "new") return out.sort((a, b) => cmp(b.lastmod, a.lastmod) || a.id - b.id);
+  if (o.sort === "old") return out.sort((a, b) => cmp(a.lastmod, b.lastmod) || a.id - b.id);
+  if (o.sort === "az") return out.sort((a, b) => cmp(String(a.title).toLowerCase(), String(b.title).toLowerCase()) || a.id - b.id);
+  if (o.sort === "rich") return out.sort((a, b) => b.score - a.score || a.id - b.id);
+  if (o.sort === "near" && o.pin) return out.sort((a, b) => far(a) - far(b) || a.id - b.id);
+  if (o.sort === "soon") { const e = (r) => (r.evn && r.evu >= day ? r.evn : "9"); return out.sort((a, b) => cmp(e(a), e(b)) || a.id - b.id); }
+  /* best match: the index's own score, with the title weights of rankScore() */
+  const names = (o.names || []).map((n) => String(n).toLowerCase()).filter(Boolean);
+  const list = (u) => /^https:\/\/motdang\.net\/(c[mr]\/(?!p\/)|doodles\/)/.test(u || "");
+  const sc = new Map(out.map((r) => {
+    const t = " · " + String(r.title || "").toLowerCase().replace(/ — /g, " · ") + " · ", l = list(r.url);
+    const name = !l && names.some((n) => t.includes(` · ${n} · `)) ? 3 : !l && names.some((n) => t.includes(` · ${n}`)) ? 2.5 : names.some((n) => t.includes(n)) ? 2 : 1;
+    const d = o.pin && r.lat != null && name === 1 ? Math.max(o.pin.exact ? 0 : 0.5, 1.6 / (1 + Math.max(0, far(r) - 5000) ** 2 / 9e8)) : 1;
+    return [r, r.rank * (1 + 0.05 * Math.min(r.evc || 0, 10)) * name * d * (l && /(-p\d[^/]*|\/page-\d[^/]*)\.html$/.test(r.url) ? 0.25 : 1)];
+  }));
+  return out.sort((a, b) => sc.get(a) - sc.get(b) || a.id - b.id);
+}
+
+async function leanRun(db, match, o, st, ctx, calm) {
+  if (!SET_VER || Date.now() - SET_VER_AT > 300e3) { SET_VER = await indexVersion(db); SET_VER_AT = Date.now(); }
+  const m = matchFor(match, { ...o, sites: o.qsites || [] });
+  const id = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(m))), (x) => x.toString(16).padStart(2, "0")).join("");
+  let cache = null, key = null, all = null;
+  try {
+    cache = caches.default;
+    key = new Request(`https://motdang.net/__set/${encodeURIComponent(SET_VER)}/${id}`);
+    const hit = await cache.match(key);
+    if (hit) all = await hit.json();
+  } catch { cache = null; }
+  if (!all) {
+    const r = await db.prepare(`SELECT ${COLS}, k.sec, k.score, k.evc, f.rank FROM (SELECT rowid AS id, rank FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ${SET_N}) f` +
+                               " JOIN pages p ON p.id = f.id JOIN keys k ON k.id = f.id").bind(m).all();
+    all = r.results || [];
+    if (cache && key) try { ctx.waitUntil(cache.put(key, new Response(JSON.stringify(all), { headers: { "content-type": "application/json", "cache-control": `public, max-age=${SET_KEEP_S}` } })).catch(() => {})); } catch { /* next asker fills it */ }
+  }
+  const day = o.today, picked = leanPick(all, { ...o, site: st.site }, day);
+  const cut = all.length >= SET_N;
+  let rows = leanOrder(picked, o, day).slice(o.offset, o.offset + o.n), total = picked.length;
+  if (cut && !calm && picked.length < o.n && !o.offset) {
+    const one = sql(match, o);
+    const got = (await db.prepare(one.text).bind(...one.binds).all()).results || [];
+    if (got.length > rows.length) { rows = got; total = got.length; }
+  }
+  const t = new Date(`${day}T00:00:00Z`).getTime(), back = (k) => new Date(t - k * 864e5).toISOString().slice(0, 10);
+  const open = new Set(o.open || []), dok = (r) => (!o.from || r.lastmod >= o.from) && (!o.to || r.lastmod <= o.to);
+  const groups = leanPick(all, { ...o, site: "", from: "", to: "", kind: "", sec: "" }, day).map((r) => {
+    const d = dok(r) ? 1 : 0, b = (bit) => (d && r.has & bit ? 1 : 0);
+    return { site: r.site, host: r.host, kind: r.kind, sec: r.sec, n: 1, nd: d, d7: +(r.lastmod >= back(7)), d30: +(r.lastmod >= back(30)), d365: +(r.lastmod >= back(365)),
+             h_photo: b(HAS.photo), h_contact: b(HAS.contact), h_toilet: b(HAS.toilet), h_hours: b(HAS.hours),
+             h_events: d && r.has & HAS.events && r.evu >= day ? 1 : 0, h_open: d && open.has(Number(r.sk)) ? 1 : 0 };
+  });
+  return { rows, total: rows.length ? total : 0, more: cut, facets: facetsFrom(groups, st) };
 }
 
 /* ------------------------------------------------------------ near spellings
@@ -2491,7 +2567,7 @@ async function answer(request, env, url, ctx, coreP, now) {
     adv ? null : lap("cal", eventData(env)),
     (!boolQ || /[฀-๿]/.test(qm)) ? lap("dict", getCore()) : null,
     lap("aux", aux(db)),
-    adv ? new Map() : lap("learn", learnedFor(db, qm)),
+    adv || lean ? new Map() : lap("learn", learnedFor(db, qm)),
     adv ? null : lap("answers", answerDocs(env)),
     adv || boolQ || !qm || lean || !bud.vec ? null : lap("meaning", meaningSoon(env, qm, ctx).catch(() => null)),
     qaM && (qaM.kind === "fx" || qaM.kind === "tr") ? lap("quick", quickData(qaM, env, ctx).catch(() => null)) : null,
@@ -2519,7 +2595,7 @@ async function answer(request, env, url, ctx, coreP, now) {
    * 2026-10-20: เจ, "vegetarian", was lifted out of the shop ปฐมเจ, the match
    * became ปฐม, and the shop was not found). A run of the words that holds a
    * lifted word and is itself in some page's title keeps the query whole. */
-  if (!adv && intent.said.length) {
+  if (!adv && !lean && intent.said.length) {
     const lc = (x) => String(x).toLowerCase();
     const runs = q.split(/\s+/).filter((t) => intent.said.some((w) => lc(t) !== lc(w) && lc(t).includes(lc(w))));
     const m = runs.map((t) => phrase(t, seg)).filter(Boolean).map((p) => `title_s : ${p}`).join(" OR ");
@@ -2540,7 +2616,7 @@ async function answer(request, env, url, ctx, coreP, now) {
       } catch { /* lifted as before */ }
     }
   }
-  const common = boolQ ? new Set() : await lap("common", commonWords(db, qm, seg));
+  const common = boolQ || lean ? new Set() : await lap("common", commonWords(db, qm, seg));
   const pl = boolQ ? planBoolean(qm, seg) : planSimple(qm, seg, thes, { keep, common });
   st.fields = !!pl.fields;
   const sites = Array.from(new Set(pl.sites.concat(st.site ? [st.site] : []))).slice(0, 8);
@@ -2566,8 +2642,8 @@ async function answer(request, env, url, ctx, coreP, now) {
                  kind: st.kind, sec: st.sec, has: st.has, bbox: st.bbox, today: when.today,
                  open: openIds(ax.scheds, when.minute), learn, pins: adv ? new Map() : pinsFor(q),
                  prefer: adv ? [] : preferOf(intent.heard, { phrase, seg, scheds: ax.scheds, openAt }),
-                 sem: semBoost(meaning), lean };
-  const wantFacets = !lucky && fmt !== "json" && !lean;
+                 sem: semBoost(meaning) };
+  const wantFacets = !lucky && fmt !== "json";
 
   /* What the box understood besides the words, said in one line each. */
   const said = [];
@@ -2609,12 +2685,13 @@ async function answer(request, env, url, ctx, coreP, now) {
 
   let rows = [], total = 0, note = "", used = "", fault = "", answered = null, fixUsed = {};
   let facets = { sites: null, dates: null, total0: 0 };
+  let more = false;                                  // lean: the set was cut, there are more matches
   const tried = [];
   const attempt = async (step) => {
     tried.push(step.match);
     try {
-      const r = await lap("query", run(db, step.match, opts, wantFacets, today, st));
-      rows = r.rows; total = r.total; used = narrow(step.match, opts);
+      const r = await lap("query", lean ? leanRun(db, step.match, opts, st, ctx, !!bud.tripped) : run(db, step.match, opts, wantFacets, today, st));
+      rows = r.rows; total = r.total; more = !!r.more; used = narrow(step.match, opts);
       if (r.facets) facets = r.facets;
       if (total) { note = step.note; answered = step.match; }
       return total > 0;
@@ -2630,7 +2707,7 @@ async function answer(request, env, url, ctx, coreP, now) {
    * two; then any of the words. Each step only when the one before fell short. */
   /* The shelf the words name is looked up beside the first query, not after
    * it: it depends on the words, not on the answer (one round trip saved). */
-  const doorOk = pl.mode === "simple" && (page === 1 || lucky) && !st.site && !st.kind && !st.sec &&
+  const doorOk = !lean && pl.mode === "simple" && (page === 1 || lucky) && !st.site && !st.kind && !st.sec &&
                  !st.has.length && doorWords.split(" ").length <= 3;
   const doorQuery = (fx) => {
     const forms = [doorWords, qm].concat(pl.names || [], Object.values(fx).flat())
@@ -2643,12 +2720,12 @@ async function answer(request, env, url, ctx, coreP, now) {
   const doorP = doorOk ? doorQuery({}).catch(() => null) : null;
   /* People's own pages (ownfind.js): the page maker is asked beside the index,
    * waits its few hundred ms at most, and an empty list is the fallback. */
-  const ownP = ownWanted({ q: qm, adv, boolQ, lucky, page, sort: st.sort, site: st.site, kind: st.kind,
+  const ownP = !lean && ownWanted({ q: qm, adv, boolQ, lucky, page, sort: st.sort, site: st.site, kind: st.kind,
                            sec: st.sec, has: st.has, from: st.from, to: st.to })
     ? lap("own", ownPagesSoon(env, qm, st.pin)) : null;
   let partials = pl.steps.filter((x) => x.partial);
   for (const step of pl.steps.filter((x) => !x.partial)) if (await attempt(step)) break;
-  if (!fault && pl.mode === "simple" && total <= 2 && pl.items) {
+  if (!fault && !lean && pl.mode === "simple" && total <= 2 && pl.items) {
     const fix = await lap("spell", nearSpell(db, pl.items, seg));
     if (Object.keys(fix).length) {
       const keepRows = { rows, total, note, used, facets, answered };
@@ -2798,7 +2875,7 @@ async function answer(request, env, url, ctx, coreP, now) {
     ms, built: new Date().toISOString(),
   });
   let c = null;
-  if (adv) { try { c = await counts(db); } catch { c = null; } }
+  if (adv && !lean) { try { c = await counts(db); } catch { c = null; } }
   let body = head(adv) + (adv ? booleanForm(q, st, c) : simpleForm(q, st));
   if (pl.error) body += `<p class="note">${esc(pl.error)}</p>`;
   body += leadHtml(intent.heard, { top: rows.find((r) => /^https:\/\/motdang\.net\/(cm|cr)\/p\//.test(r.url || "")) || null, q: qm, today: when.today, esc }) + saidHtml;
@@ -2811,7 +2888,8 @@ async function answer(request, env, url, ctx, coreP, now) {
   } else if (!total && qaB) {
     /* the box was the answer */
   } else if (!total) {
-    body += `<p class="count">ไม่พบ · 0 pages found.</p>`;
+    body += more ? `<p class="count">ไม่พบใน ${num(SET_N)} หน้าที่ตรงที่สุด · none among the ${num(SET_N)} best matches</p>`
+                 : `<p class="count">ไม่พบ · 0 pages found.</p>`;
     /* A filter, not the words, may be what emptied the page — so say which
      * ones are on and put the way out beside the news. */
     const off = activeNarrowers(url, st);
@@ -2821,8 +2899,7 @@ async function answer(request, env, url, ctx, coreP, now) {
       : `<p class="note">ลองคำอื่น สะกดอีกแบบ หรือตัดคำออก · try another word, another spelling, or fewer words.</p>`;
     body += judgePanel(q, qm, snapOf(), false);
   } else {
-    const cap = lean ? LEAN_CAP : TOTAL_CAP;
-    const shown = total > cap ? `${num(cap)}+` : num(total);
+    const shown = total > TOTAL_CAP ? `${num(TOTAL_CAP)}+` : more ? `${num(total)}+` : num(total);
     body += `<p class="count">พบ ${shown} หน้า · ${shown} pages found${total > MAX_PAGE * st.n ? ` · แสดง ${num(MAX_PAGE * st.n)} แรก · first ${num(MAX_PAGE * st.n)} shown` : ""}</p>`;
     if (offered) body += offerLine(q);
     if (note) body += `<p class="note">${esc(note)}</p>`;

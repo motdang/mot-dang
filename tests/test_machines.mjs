@@ -7,7 +7,7 @@ import { armOf, expOn, foldQ, rec5, logEvent } from "../publish/offer.js";
 import { allFind, ownsAll, forgetAll } from "../publish/allfind.js";
 import { machines, ownsMachines, addToLlms, machinesJson } from "../publish/machines.js";
 import { searchGate } from "../publish/searchgate.js";
-import { fleetSearch, canonical, bboxOf } from "../publish/fleetsearch.js";
+import { fleetSearch, canonical, bboxOf, leanPick, leanOrder } from "../publish/fleetsearch.js";
 
 let bad = 0;
 const ok = (c, m) => { if (!c) bad++; console.log(`  ${c ? "ok  " : "FAIL"} ${m}`); };
@@ -69,6 +69,7 @@ console.log("the day's rows, at the counter");
   ok(spend(store, { ...cfg, EXP: "off", EXP_USD: "999" }, {}, T).exp === false, "and when it is switched off");
   ok(spend(store, { ...cfg, SEARCH_MODE: "static" }, {}, T + 5 * 864e5).mode === "static", "SEARCH_MODE forces a mode");
   ok(spend(store, cfg, { rows: -5 }, T + 6 * 864e5).rows === 0 && spend(store, cfg, { rows: "x" }, T + 6 * 864e5).rows === 0, "a bad number counts nothing");
+  ok(spend(store, cfg, { trips: 1 }, T + 8 * 864e5).mode === "lean" && spend(store, cfg, {}, T + 8 * 864e5 + 119e3).mode === "lean" && spend(store, cfg, {}, T + 8 * 864e5 + 121e3).mode === "full", "an overload heard from one isolate: lean everywhere for two minutes");
   ok(limits({ ROWS_DAY: "750000000", ROWS_DAY_FIRST: "400000000", ROWS_FROM: "2026-12-30T00:00:00Z" }, T).rows === 4e8 &&
      limits({ ROWS_DAY: "750000000", ROWS_DAY_FIRST: "400000000", ROWS_FROM: "2026-12-30T00:00:00Z" }, Date.parse("2026-12-31T00:00:00Z")).rows === 7.5e8, "December's smaller number, then the ordinary one");
   ok(expUsd(1e9, 0) === 1, "a billion rows is a dollar");
@@ -143,11 +144,33 @@ console.log("the results page");
   fresh({ ...FULL, mode: "lean" });
   const full = (fresh(FULL), await find("/find?q=noodle")); fresh({ ...FULL, mode: "lean" }); const lean = await find("/find?q=noodle");
   const tops = (s) => (s.body.match(/class="t" href="[^"]+"/g) || []).length;
-  ok(full.body.includes("1,000+") && lean.status === 200 && lean.body.includes("200+") && tops(lean) === tops(full) && tops(lean) === 10, "lean: ten results, the count stops at 200");
+  ok(full.body.includes("1,000+") && lean.status === 200 && lean.body.includes("1,000+") && tops(lean) === tops(full) && tops(lean) === 10, "lean: ten results, the count stops at 1,000");
+  {
+    const before = reads;
+    const a1 = await find("/find?q=noodle&kind=place&sec=Food"), a2 = await find("/find?q=noodle&has=contact"), a3 = await find("/find?q=noodle&sort=az&p=2"), a4 = await find("/find?q=noodle&since=1y&site=motdang");
+    ok(reads === before && [a1, a2, a3, a4].every((r) => r.status === 200 && tops(r) === 10), "lean: four other filters of the same words, no database read");
+    const none = await find("/find?q=noodle&has=toilet"); ok(none.status === 200 && none.body.includes("none among the 1,000 best matches"), "lean: a filter that leaves nothing in a cut set says so");
+    const duck = await find("/find?q=duck&has=toilet"); ok(duck.body.includes("0 pages found"), "lean: and in a whole set, plainly");
+  }
+  {
+    fresh(FULL); const f = await find("/find?q=noodle&sec=Food&has=contact"); fresh({ ...FULL, mode: "lean" }); const l = await find("/find?q=noodle&sec=Food&has=contact");
+    const u = (s) => (s.body.match(/class="t" href="([^"]+)"/g) || []).sort().join(); ok(u(l).length && l.body.includes("Food"), "lean: the section and contact filters hold together");
+  }
   ok(logs.filter((l) => l.blobs[0] === "page").every((l) => l.blobs[5] === "lean"), "and the log says so");
   fresh({ ...FULL, mode: "static" }); const s = await find("/find?q=noodle"); ok(s.status === 503 && reads === 0 && s.h.get("retry-after"), "static: no database read");
   fresh(FULL); const off = await find("/find?q=" + encodeURIComponent(offerQ), { ...env, EXP: "off" }); ok(!off.body.includes("/find/all"), "the experiment off: no offer");
   fresh({ ...FULL, exp: false }); await budget(env, ctx); const st = await find("/find?q=" + encodeURIComponent(offerQ)); ok(!st.body.includes("/find/all"), "the counter's stop reaches the page");
+}
+
+console.log("filters and orders worked out in the Worker");
+{
+  const R = (id, x) => ({ id, site: "a", host: "a.net", lastmod: "2026-12-0" + id, kind: "place", sec: "s", has: 0, title: "T" + id, url: "u" + id, rank: -id, score: id, evc: 0, lat: null, lon: null, ...x });
+  const all = [R(1, { has: 1 | 8, evn: "2026-12-20", evu: "2026-12-20", sk: 5 }), R(2, { has: 3, lat: 18.7, lon: 98.9 }), R(3, { kind: "list", site: "b", host: "b.net" }), R(4, { has: 8, evn: "2026-01-01", evu: "2026-01-01" })];
+  const ids = (o) => leanPick(all, o, "2026-12-12").map((r) => r.id).join();
+  ok(ids({}) === "1,2,3,4" && ids({ kind: "list" }) === "3" && ids({ site: "b.net" }) === "3" && ids({ has: ["photo", "contact"] }) === "2" && ids({ has: ["events"] }) === "1" &&
+     ids({ has: ["open"], open: [5] }) === "1" && ids({ bbox: [98, 18, 99, 19] }) === "2" && ids({ from: "2026-12-02", to: "2026-12-03" }) === "2,3", "each filter, as the database applies it");
+  const ord = (o) => leanOrder(all, o, "2026-12-12").map((r) => r.id).join();
+  ok(ord({}) === "4,3,2,1" && ord({ sort: "new" }) === "4,3,2,1" && ord({ sort: "old" }) === "1,2,3,4" && ord({ sort: "soon" }) === "1,2,3,4" && ord({ sort: "near", pin: { lat: 18.7, lon: 98.9, exact: true } }).startsWith("2") && ord({ names: ["t3"] }).startsWith("3"), "each order");
 }
 
 console.log("the arms");
