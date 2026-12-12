@@ -212,7 +212,7 @@ else:
             p = cdir / ("%d_%d.json" % (a + i, b + j))
             if p.exists():
                 gz += len(gzip.compress(p.read_bytes()))
-    check(gz > 0, "old-city payload present, %d kB gzipped" % (gz // 1024))   # size reported, not capped (Nan 2026-09-08)
+    check(gz > 0, "old-city payload present, %d kB gzipped" % (gz // 1024))   # size reported, not capped: no one had chosen the number
 
 print()
 if fails:

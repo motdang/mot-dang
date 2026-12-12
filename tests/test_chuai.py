@@ -109,7 +109,7 @@ else:
               len(kinds) == len(chuai_layer.KINDS),
               f"missing {sorted(set(range(len(chuai_layer.KINDS))) - kinds)}")
     gz = len(gzip.compress(html.encode())) / 1024
-    print(f"  size  chuai.html {gz:.0f} kB gzipped")   # reported, not capped (Nan 2026-09-08)
+    print(f"  size  chuai.html {gz:.0f} kB gzipped")   # reported, not capped: no one had chosen the number
     # The position is asked for in near.js and handed to the page's own draw
     # function. This check used to look for "geolocation" in chuai.html and
     # passed for the wrong reason once the search moved into near.js — so it
