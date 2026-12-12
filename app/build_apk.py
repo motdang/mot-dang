@@ -23,13 +23,16 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-SDK = pathlib.Path.home() / "Library" / "Android" / "sdk"
-BT = SDK / "build-tools" / "35.0.0"
-PLATFORM = SDK / "platforms" / "android-35" / "android.jar"
+SDK = next((p for p in (pathlib.Path.home() / "Library/Android/sdk", pathlib.Path("/opt/homebrew/share/android-commandlinetools")) if (p / "build-tools").exists()), pathlib.Path.home())
+BT = max(SDK.glob("build-tools/*"), default=SDK)
+PLATFORM = max(SDK.glob("platforms/android-*/android.jar"), default=SDK)
 KEYSTORE = pathlib.Path.home() / ".mot-dang-app.keystore"
 PASSFILE = pathlib.Path.home() / ".mot-dang-app.keystore.pass"
 OUT = HERE / "out"
 APK_NAME = "motdang-hongnam.apk"
+# Its name on a phone since 1.3 (2026-12-12). Up to 1.1 it was net.motdang.app, which is the Mot Dang app's name in
+# Google Play, so a phone could hold one or the other. The Java keeps its old package.
+APP_ID = "net.motdang.hongnam"
 
 # The certificate every published copy of the app carries. Safe to keep in a
 # public repo — it is readable off any APK ever shipped (`apksigner verify
@@ -103,7 +106,7 @@ def main():
          "-I", PLATFORM,
          "--manifest", HERE / "android" / "AndroidManifest.xml",
          "--min-sdk-version", "26", "--target-sdk-version", "35",
-         "--java", OUT / "gen",
+         "--java", OUT / "gen", "--rename-manifest-package", APP_ID,
          "-o", unsigned,
          res_zip], cwd=HERE)
 
@@ -146,8 +149,7 @@ def main():
                  f"deleted rather than left lying about looking finished."
                  + BACKUP_HINT)
     print(f"\nAPK: {final}  ({final.stat().st_size / 1e6:.1f} MB)"
-          f"\n     signed with the published key — phones will take it as "
-          f"an update.")
+          f"\n     signed with the published key")
 
 
 if __name__ == "__main__":
