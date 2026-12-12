@@ -314,12 +314,12 @@ MEDIA_PREFIXES = ("streetphotos/", "photos/", "inat/", "og/")
 
 
 def preview_excludes(exclude=None):
-    """The key prefixes a sync leaves alone: the tile archives, and the media
-    folders while the media bucket holds them (the same --exclude list deploy.py
+    """The key prefixes a sync leaves alone: the tile archives, the Labs pages
+    (github.com/motdang/labs publishes those), and the media folders while the media bucket holds them (the same --exclude list deploy.py
     passes to rclone)."""
     if exclude is not None:
         return tuple(exclude)
-    return ("tiles/",) + (MEDIA_PREFIXES if os.environ.get("MD_MEDIA_BUCKET") == "1" else ())
+    return ("tiles/", "labs/") + (MEDIA_PREFIXES if os.environ.get("MD_MEDIA_BUCKET") == "1" else ())
 
 
 def deletions_preview(dest, env, run, root=None, exclude=None):

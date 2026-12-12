@@ -83,10 +83,10 @@ class ThePublish(unittest.TestCase):
             self.assertEqual(ex, [a for p in ("streetphotos/", "photos/", "inat/", "og/")
                                   for a in ("--exclude", "/" + p + "**")])
             self.assertEqual(safety.preview_excludes(),
-                             ("tiles/", "streetphotos/", "photos/", "inat/", "og/"))
+                             ("tiles/", "labs/", "streetphotos/", "photos/", "inat/", "og/"))
         with Bucket("0"):
             self.assertEqual(deploy.media_excludes(), [])
-            self.assertEqual(safety.preview_excludes(), ("tiles/",))
+            self.assertEqual(safety.preview_excludes(), ("tiles/", "labs/"))
 
     def test_the_preview_does_not_count_the_media_folders_as_missing(self):
         listed = ["index.html", "photos/a.jpg", "og/c.png", "inat/1.jpg", "streetphotos/s.jpg",
