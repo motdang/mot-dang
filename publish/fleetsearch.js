@@ -25,6 +25,9 @@ import { eventData, calMatch, calHtml, CAL_CSS } from "./calfind.js";
 import { quickMatch, quickData, quickHtml, quickJson, QA_CSS } from "./quickanswer.js";
 import { cachedGet, cachedJson } from "./r2cache.js";
 import { mayRead, restJson, restHeaders, clock, PASS_PATH } from "./searchday.js";
+import { budget, metered, leanFor, heavy, overloaded, trip } from "./searchbudget.js";
+import { EXP_ID, armOf, expOn, offerHead, offerLine, offerLink, logEvent } from "./offer.js";
+import { accessPass } from "./crawlpay.js";
 import { norm, loose, edits, slack, INTENT_RULES } from "./searchcore.js";
 import { learnedFor } from "./findlearn.js";
 import { trustedGuess } from "./where.js";
@@ -64,7 +67,7 @@ const SORTS = {
 /* What a row can be filtered on. The bits are keys.has, written by
  * fleetsearch/load.py (HAS there); `open` is worked out from keys.sk and the
  * week schedules at the moment of asking, so it has no bit of its own. */
-const HAS = { photo: 1, contact: 2, toilet: 4, events: 8, hours: 16, map: 32 };
+export const HAS = { photo: 1, contact: 2, toilet: 4, events: 8, hours: 16, map: 32 };
 const HAS_KEYS = ["photo", "contact", "toilet", "events", "hours", "open"];
 /* [0] is a sprite id in docs/icons.svg, not an emoji — no emoji in shipped UI
  * (ICON-POLICY.md); rendered through sicon(). open-now reuses the clock with a
@@ -203,6 +206,9 @@ const WINDOW = 1000;
 /* Counts stop here: the total and the side counts cover the best TOTAL_CAP
  * matches, as far as a reader can page. Past it the page says 1,000+. */
 const TOTAL_CAP = WINDOW;
+/* A lean answer (searchbudget.js, leanRun below) works inside the best SET_N
+ * matches for the words. */
+const SET_N = 1000, SET_KEEP_S = 6 * 3600;
 const MAX_Q = 300;
 const CACHE_S = 600;
 /* Below this many results, a page the reader has narrowed offers the way back
@@ -829,6 +835,7 @@ export function matchFor(match, o) {
  * The set is the same RANK_WIN rows as plain rank, and RANK_WIN is a multiple
  * of every page size, so paging past it neither repeats nor skips a row. */
 const RANK_WIN = 200;
+const FILTER_WIN = 10000;
 const NEAR_FREE = 0.002;      // degrees², ~5 km
 const NEAR_HALF = 0.07;       // degrees², the weight halves ~30 km out
 const NEAR_BONUS = 1.6;       // a pinned row within ~5 km, against an unpinned one
@@ -930,15 +937,21 @@ export function sql(match, opts) {
   if (SORTS[sort].needsEvents && !o.today) sort = "rank";
   const kf = keyFilters(o);
   const binds = [matchFor(match, o)].concat(kf.binds);
-  const where = ["fts MATCH ?"].concat(kf.where);
-  const join = kf.where.length ? " JOIN keys q ON q.id = fts.rowid" : "";
+  /* A filter is looked for among the best FILTER_WIN matches. Over every match
+   * of a common word it read 157,820 rows in 304 ms (เชียงใหม่ with a section,
+   * 2026-12-12), and one results page asks three times. The map's box is left
+   * whole: its places are chosen by where they stand, not by how well they match. */
+  const bound = kf.where.length > 0 && !o.bbox;
+  const where = (bound ? [] : ["fts MATCH ?"]).concat(kf.where);
+  const from = bound ? `(SELECT rowid, rank FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ${FILTER_WIN}) fts JOIN keys q ON q.id = fts.rowid`
+                     : "fts" + (kf.where.length ? " JOIN keys q ON q.id = fts.rowid" : "");
   /* How many altogether is its own statement, counted no further than
    * TOTAL_CAP + 1. A window count(*) OVER () made D1 read every match again
    * (ร้าน: 300,000 rows read against 199 without it), and D1 bills per row
    * read. */
-  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM fts${join} WHERE ${where.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
+  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM ${from} WHERE ${where.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
                   binds: binds.slice() };
-  const inner = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
+  const inner = `SELECT fts.rowid AS id, rank, 0 AS total FROM ${from}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${n} OFFSET ${offset}`;
   const names = (o.names && o.names.length ? o.names : o.name ? [o.name] : []).filter(Boolean);
   const learned = o.learn && o.learn.size ? Array.from(o.learn).slice(0, 24) : [];
@@ -947,7 +960,7 @@ export function sql(match, opts) {
     /* Only rowid and rank inside the window: reading fts.title_s there pulled
      * the stored text of every match before the cut — 3.4 s on D1 for ร้าน
      * (80,478 matches) against 85 ms without it. The title comes from keys. */
-    const win = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
+    const win = `SELECT fts.rowid AS id, rank, 0 AS total FROM ${from}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${RANK_WIN}`;
     const tb = [];
     let sc = rankScore(o, names, tb);
@@ -989,7 +1002,7 @@ export function sql(match, opts) {
    * the best ${WINDOW} matches — not over one page of it and not over an
    * answer of 60,000 they can never page to. The ids are ordered through the
    * narrow keys table, so only the ten rows that survive are read whole. */
-  const win = `SELECT fts.rowid AS id, 0 AS total FROM fts${join}` +
+  const win = `SELECT fts.rowid AS id, 0 AS total FROM ${from}` +
               ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${WINDOW}`;
   /* Nearest orders the rows that answer the words — in the title or the
    * address — and puts the pages that only mention them after: "khao soi"
@@ -1237,6 +1250,99 @@ async function run(db, match, opts, facets, today, st) {
     total: n,
     facets: facets && groups ? facetsFrom(groups, st) : null,
   };
+}
+
+/* ------------------------------------------------------------ the lean answer
+ * ONE READ FOR ALL THE FILTERS OF A QUERY (2026-12-12). A scraper walks every
+ * combination of site, type, section, date and has-filters for the same words,
+ * and each one was three full-text queries; on 11 and 12 December that had D1
+ * refusing two searches in three, people's among them. Here the best SET_N
+ * matches for the words are read once (4,000 rows at most), kept at the Cloudflare
+ * location for six hours under the index's date, and every filter, order, page
+ * and side count is worked out from them in the Worker. When a filter leaves less
+ * than a page of a set that was cut, the database is asked once more with the
+ * filter, unless it has just said it is overloaded. */
+let SET_VER = "", SET_VER_AT = 0;
+export function leanPick(all, o, day) {
+  const mask = (o.has || []).reduce((m, h) => (HAS[h] && h !== "events" ? m | HAS[h] : m), 0);
+  const open = new Set(o.open || []);
+  const words = o.in === "title" || o.in === "url" ? (o.words || []).map((w) => String(w).toLowerCase()) : [];
+  const col = (r) => String((o.in === "url" ? r.url : r.title) || "").toLowerCase();
+  return all.filter((r) => words.every((w) => col(r).includes(w)) && (!o.from || r.lastmod >= o.from) && (!o.to || r.lastmod <= o.to) && (!o.kind || r.kind === o.kind) &&
+    (!o.sec || r.sec === o.sec) && (!o.site || o.site === r.site || o.site === r.host) &&
+    (!o.bbox || (r.lat != null && r.lat >= o.bbox[1] && r.lat <= o.bbox[3] && r.lon >= o.bbox[0] && r.lon <= o.bbox[2])) &&
+    (Number(r.has || 0) & mask) === mask && (!(o.has || []).includes("events") || ((r.has & HAS.events) && r.evu >= day)) &&
+    (!(o.has || []).includes("open") || open.has(Number(r.sk))));
+}
+export function leanOrder(rows, o, day) {
+  const out = rows.slice(), far = (r) => (r.lat == null || !o.pin ? Infinity : metres(o.pin, { lat: Number(r.lat), lon: Number(r.lon) }));
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  if (o.sort === "new") return out.sort((a, b) => cmp(b.lastmod, a.lastmod) || a.id - b.id);
+  if (o.sort === "old") return out.sort((a, b) => cmp(a.lastmod, b.lastmod) || a.id - b.id);
+  if (o.sort === "az") return out.sort((a, b) => cmp(String(a.title).toLowerCase(), String(b.title).toLowerCase()) || a.id - b.id);
+  if (o.sort === "rich") return out.sort((a, b) => b.score - a.score || a.id - b.id);
+  if (o.sort === "near" && o.pin) return out.sort((a, b) => far(a) - far(b) || a.id - b.id);
+  if (o.sort === "soon") { const e = (r) => (r.evn && r.evu >= day ? r.evn : "9"); return out.sort((a, b) => cmp(e(a), e(b)) || a.id - b.id); }
+  /* best match: the index's own score, with the title weights of rankScore() */
+  const names = (o.names || []).map((n) => String(n).toLowerCase()).filter(Boolean);
+  const list = (u) => /^https:\/\/motdang\.net\/(c[mr]\/(?!p\/)|doodles\/)/.test(u || "");
+  const sc = new Map(out.map((r) => {
+    const t = " · " + String(r.title || "").toLowerCase().replace(/ — /g, " · ") + " · ", l = list(r.url);
+    const name = !l && names.some((n) => t.includes(` · ${n} · `)) ? 3 : !l && names.some((n) => t.includes(` · ${n}`)) ? 2.5 : names.some((n) => t.includes(n)) ? 2 : 1;
+    const d = o.pin && r.lat != null && name === 1 ? Math.max(o.pin.exact ? 0 : 0.5, 1.6 / (1 + Math.max(0, far(r) - 5000) ** 2 / 9e8)) : 1;
+    return [r, r.rank * (1 + 0.05 * Math.min(r.evc || 0, 10)) * name * d * (l && /(-p\d[^/]*|\/page-\d[^/]*)\.html$/.test(r.url) ? 0.25 : 1)];
+  }));
+  return out.sort((a, b) => sc.get(a) - sc.get(b) || a.id - b.id);
+}
+
+/* A set outlives its location in R2 (bucket motdang-feed, _set/, gone after a
+ * day by the bucket's own rule), so thirty locations asking for the same words
+ * make one database read. One write is USD 0.0000045; made only while answers
+ * are lean. */
+async function setFrom(env, id) {
+  try { const o = env.FEED && await env.FEED.get(id); return o ? await o.json() : null; } catch { return null; }
+}
+
+async function leanRun(db, match, o, st, ctx, calm, env) {
+  if (!SET_VER || Date.now() - SET_VER_AT > 300e3) { SET_VER = await indexVersion(db); SET_VER_AT = Date.now(); }
+  const local = !o.fields && (o.words || []).length > 0;          // title-only and address-only are picked here too
+  const m = matchFor(match, { ...o, in: local ? "all" : o.in, sites: o.qsites || [] });
+  if (!local) o = { ...o, in: "all" };
+  const id = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(m))), (x) => x.toString(16).padStart(2, "0")).join("");
+  let cache = null, key = null, all = null;
+  try {
+    cache = caches.default;
+    key = new Request(`https://motdang.net/__set/${encodeURIComponent(SET_VER)}/${id}`);
+    const hit = await cache.match(key);
+    if (hit) all = await hit.json();
+  } catch { cache = null; }
+  const far = `_set/${SET_VER.replace(/[^\w-]/g, "")}/${id}`;
+  const keep = (rows) => { if (cache && key) try { ctx.waitUntil(cache.put(key, new Response(JSON.stringify(rows), { headers: { "content-type": "application/json", "cache-control": `public, max-age=${SET_KEEP_S}` } })).catch(() => {})); } catch { /* next asker fills it */ } };
+  if (!all) { all = await setFrom(env, far); if (all) keep(all); }
+  if (!all) {
+    const r = await db.prepare(`SELECT ${COLS}, k.sec, k.score, k.evc, f.rank FROM (SELECT rowid AS id, rank FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ${SET_N}) f` +
+                               " JOIN pages p ON p.id = f.id JOIN keys k ON k.id = f.id").bind(m).all();
+    all = r.results || [];
+    keep(all);
+    if (env.FEED) try { ctx.waitUntil(env.FEED.put(far, JSON.stringify(all)).catch(() => {})); } catch { /* the location's copy is enough */ }
+  }
+  const day = o.today, picked = leanPick(all, { ...o, site: st.site }, day);
+  const cut = all.length >= SET_N;
+  let rows = leanOrder(picked, o, day).slice(o.offset, o.offset + o.n), total = picked.length;
+  if (cut && !calm && picked.length < o.n && !o.offset) {
+    const one = sql(match, o);
+    const got = (await db.prepare(one.text).bind(...one.binds).all()).results || [];
+    if (got.length > rows.length) { rows = got; total = got.length; }
+  }
+  const t = new Date(`${day}T00:00:00Z`).getTime(), back = (k) => new Date(t - k * 864e5).toISOString().slice(0, 10);
+  const open = new Set(o.open || []), dok = (r) => (!o.from || r.lastmod >= o.from) && (!o.to || r.lastmod <= o.to);
+  const groups = leanPick(all, { ...o, site: "", from: "", to: "", kind: "", sec: "" }, day).map((r) => {
+    const d = dok(r) ? 1 : 0, b = (bit) => (d && r.has & bit ? 1 : 0);
+    return { site: r.site, host: r.host, kind: r.kind, sec: r.sec, n: 1, nd: d, d7: +(r.lastmod >= back(7)), d30: +(r.lastmod >= back(30)), d365: +(r.lastmod >= back(365)),
+             h_photo: b(HAS.photo), h_contact: b(HAS.contact), h_toilet: b(HAS.toilet), h_hours: b(HAS.hours),
+             h_events: d && r.has & HAS.events && r.evu >= day ? 1 : 0, h_open: d && open.has(Number(r.sk)) ? 1 : 0 };
+  });
+  return { rows, total: rows.length ? total : 0, more: cut, facets: facetsFrom(groups, st) };
 }
 
 /* ------------------------------------------------------------ near spellings
@@ -1832,7 +1938,7 @@ function sitesList(c) {
  * database: the place filters run in the reader's own browser. */
 const BROWSE = [["/advanced.html", "กรองสถานที่ · place filters"], ["/cm/", "เชียงใหม่ · Chiang Mai"], ["/cr/", "เชียงราย · Chiang Rai"],
                 ["/map.html", "แผนที่ · the map"], ["/calendar.html", "ปฏิทิน · what is on"], ["/sites/", "ทุกเว็บ · every site"]];
-function restPage(no, q, st, adv, url, env) {
+function restPage(no, q, st, adv, url, env, status = 429) {
   const ask = no.why === "ask";
   const said = ask
     ? `<p class="count">เช็กหนึ่งครั้งแล้วค้นต่อ · One check, then your search</p>
@@ -1844,7 +1950,7 @@ function restPage(no, q, st, adv, url, env) {
     : `<p class="count">การค้นหาพักถึง ${clock(no.until)} น. · Search is resting until ${clock(no.until)}, Chiang Mai time</p>`;
   const links = `<p class="note">${BROWSE.map(([h, l]) => `<a href="${h}">${l}</a>`).join("<br>")}</p>`;
   return html(shell("ค้นหา · Search · มดแดง", head(adv) + (adv ? booleanForm(q, st, null) : simpleForm(q, st)) + said + links,
-                    "noindex,follow"), 429, restHeaders(no));
+                    "noindex,follow"), status, restHeaders(no));
 }
 
 /* Every link on a results page carries the whole state, so a filter never
@@ -1886,14 +1992,14 @@ function sicon(id, cls) {
  * (the same way out before the page is quite empty). */
 function activeNarrowers(url, st) {
   const off = [];
-  if (st.site) off.push(`<a href="${withParams(url, { site: "" })}">ทุกไซต์ · all sites</a>`);
-  if (st.since || st.from || st.to) off.push(`<a href="${withParams(url, { since: "", from: "", to: "" })}">ทุกช่วง · any date</a>`);
-  if (st.in !== "all") off.push(`<a href="${withParams(url, { in: "" })}">ทั้งหน้า · anywhere on the page</a>`);
-  if (st.kind) off.push(`<a href="${withParams(url, { kind: "" })}">ทุกประเภท · every type</a>`);
-  if (st.sec) off.push(`<a href="${withParams(url, { sec: "" })}">ทุกหมวด · every section</a>`);
+  if (st.site) off.push(`<a rel="nofollow" href="${withParams(url, { site: "" })}">ทุกไซต์ · all sites</a>`);
+  if (st.since || st.from || st.to) off.push(`<a rel="nofollow" href="${withParams(url, { since: "", from: "", to: "" })}">ทุกช่วง · any date</a>`);
+  if (st.in !== "all") off.push(`<a rel="nofollow" href="${withParams(url, { in: "" })}">ทั้งหน้า · anywhere on the page</a>`);
+  if (st.kind) off.push(`<a rel="nofollow" href="${withParams(url, { kind: "" })}">ทุกประเภท · every type</a>`);
+  if (st.sec) off.push(`<a rel="nofollow" href="${withParams(url, { sec: "" })}">ทุกหมวด · every section</a>`);
   for (const h of st.has) {
     const rest = st.has.filter((x) => x !== h).join(",");
-    off.push(`<a href="${withParams(url, { has: rest })}">${sicon(HAS_LABEL[h][0])} ${HAS_LABEL[h][1]} · ${HAS_LABEL[h][2]} ${sicon("i-x")}</a>`);
+    off.push(`<a rel="nofollow" href="${withParams(url, { has: rest })}">${sicon(HAS_LABEL[h][0])} ${HAS_LABEL[h][1]} · ${HAS_LABEL[h][2]} ${sicon("i-x")}</a>`);
   }
   return off;
 }
@@ -1901,7 +2007,7 @@ function activeNarrowers(url, st) {
 /* One tap that takes every narrower off at once. Offered only beside two or
  * more, since beside one it would just repeat that one's own link. */
 function clearAll(url) {
-  return `<a href="${withParams(url, { site: "", since: "", from: "", to: "", in: "", kind: "", sec: "", has: "" })}">ล้างตัวกรองทั้งหมด · clear all filters</a>`;
+  return `<a rel="nofollow" href="${withParams(url, { site: "", since: "", from: "", to: "", in: "", kind: "", sec: "", has: "" })}">ล้างตัวกรองทั้งหมด · clear all filters</a>`;
 }
 
 function filterBar(url, st, facets, secEn) {
@@ -1916,7 +2022,7 @@ function filterBar(url, st, facets, secEn) {
   const link = (on, text, changes, n) => {
     const tail = n === undefined ? "" : ` <span class="n">(${num(n)})</span>`;
     return on ? `<b class="v">${text}${tail}</b>`
-              : `<span><a href="${withParams(url, changes)}">${text}</a>${tail}</span> `;
+              : `<span><a rel="nofollow" href="${withParams(url, changes)}">${text}</a>${tail}</span> `;
   };
   const hasEvents = facets.has && (facets.has.events > 0);
 
@@ -1952,7 +2058,7 @@ function filterBar(url, st, facets, secEn) {
       const mark = on.has(h) ? `${sicon("i-check", "chk")} ` : "";
       const text = `${mark}${sicon(icon, h === "open" ? "open" : "")} ${th} · ${en}`;
       const tail = ` <span class="n">(${num(n)})</span>`;
-      return `<span${on.has(h) ? ' class="on"' : ""}><a href="${withParams(url, { has: next.join(",") })}">${text}</a>${tail}</span> `;
+      return `<span${on.has(h) ? ' class="on"' : ""}><a rel="nofollow" href="${withParams(url, { has: next.join(",") })}">${text}</a>${tail}</span> `;
     }).filter(Boolean);
     if (items.length) groups.push(`<div class="g"><b class="k">มี · Has</b>${items.join("")}</div>`);
   }
@@ -2176,7 +2282,7 @@ b.textContent="\u0e40\u0e1a\u0e23\u0e32\u0e27\u0e4c\u0e40\u0e0b\u0e2d\u0e23\u0e4
 function pager(url, page, total, n) {
   const last = Math.min(MAX_PAGE, Math.ceil(total / n));
   if (last <= 1) return "";
-  const link = (p, text) => `<a href="${withParams(url, { p })}">${text}</a>`;
+  const link = (p, text) => `<a rel="nofollow" href="${withParams(url, { p })}">${text}</a>`;
   let lo = Math.max(1, page - 4), hi = Math.min(last, lo + 9);
   lo = Math.max(1, hi - 9);
   const parts = [];
@@ -2322,9 +2428,37 @@ export async function fleetSearch(request, env, url, ctx, coreP, now) {
   }
 }
 
+/* ONE ADDRESS FOR ONE QUESTION (2026-12-12). The address is the key of the kept
+ * page, and the search has five paths and takes its parameters in any order, so
+ * one question had many keys and each read the database. The known parameters
+ * that say something other than the default are written out in one order, on
+ * /find; the rest (utm_…, an empty filter, p=1) are dropped. */
+const ADDR = ["q", "adv", "in", "site", "kind", "sec", "has", "since", "from", "to", "sort", "near", "bbox", "n", "p", "fmt", "lucky"];
+const PLAIN = { in: "all", sort: "rank", n: "10", p: "1", adv: "0", lucky: "0", fmt: "html" };
+export function canonical(url) {
+  const u = new URL(url.origin + "/find"), sp = url.searchParams;
+  for (const k of ADDR) {
+    let v = (sp.get(k) || "").trim();
+    if (k === "q" || k === "sec") v = v.replace(/\s+/g, " ");
+    if (k === "site") v = v.toLowerCase();
+    if (k === "has") v = HAS_KEYS.filter((h) => v.split(",").includes(h)).join(",");
+    if (k === "kind" && !KINDS[v]) v = "";
+    if (k === "sort" && !SORTS[v]) v = "";
+    if (k === "since" && !SINCE[v]) v = "";
+    if (k === "in" && IN_COLS[v] === undefined) v = "";
+    if ((k === "from" || k === "to") && !ISO_DAY.test(v)) v = "";
+    if (k === "p") { const n = Math.min(MAX_PAGE, Math.max(1, parseInt(v, 10) || 1)); v = String(n); }
+    if (k === "bbox" && !bboxOf(v)) v = "";
+    if (!v || PLAIN[k] === v) continue;
+    u.searchParams.set(k, v);
+  }
+  return u;
+}
+
 async function answer(request, env, url, ctx, coreP, now) {
   const t0 = Date.now();
   const today = now || new Date();
+  url = canonical(url);
   const sp = url.searchParams;
   const adv = sp.get("adv") === "1";
   const q = clean(sp.get("q") || "").slice(0, MAX_Q);
@@ -2368,7 +2502,15 @@ async function answer(request, env, url, ctx, coreP, now) {
     return html(shell("ค้นหา · Search", head(adv) +
       `<p class="count">ยังไม่พร้อม · the index is not deployed yet.</p>`, "noindex"), 503);
   }
-  const db = env.SEARCH;
+  const db = metered(env.SEARCH);
+  /* the experiment's arm for these words (offer.js), and one log row an answer */
+  const { arm, qh } = q ? await armOf(q, env, expOn(env, today.getTime())) : { arm: "off", qh: "" };
+  const filters = [st.site, st.kind, st.sec, st.from || st.to, st.in !== "all" && st.in].filter(Boolean).length + st.hasAsked.length;
+  const shape = [st.site && "site", st.kind && "kind", st.sec && "sec", (st.from || st.to) && "date", st.in !== "all" && "in",
+                 st.hasAsked.length && "has" + st.hasAsked.length, st.sortAsked && "sort"].filter(Boolean).join("+");
+  const log = (e) => { try { ctx.waitUntil(logEvent(env, request, { kind: fmt === "json" ? "json" : "page", arm, qh, page, filters, shape,
+                                                                    rows: db.rows(), ms: Date.now() - t0, ...e })); } catch { /* none */ } };
+  const offered = arm === "offer" ? offerLink(url.origin, q) : "";
 
   let ran = false;                                   // this request is in the day's count
 
@@ -2395,11 +2537,13 @@ async function answer(request, env, url, ctx, coreP, now) {
      * (Nan, 2026-10-20, gemba 2). */
     const ku = new URL(url.toString());
     if (st.pin && !st.pin.exact) ku.searchParams.set("__g", `${st.pin.lat.toFixed(1)},${st.pin.lon.toFixed(1)}`);
+    if (offered) ku.searchParams.set("__x", EXP_ID);               // a page with the offer is not the page without it
     ckey = new Request(ku.toString(), { method: "GET" });
     const hit = await cache.match(ckey);
     if (hit) {
       const r = new Response(hit.body, hit);
       r.headers.set("x-fleet-cache", "hit");
+      log({ cache: "hit" });
       return r;
     }
   } catch { cache = null; }
@@ -2407,7 +2551,16 @@ async function answer(request, env, url, ctx, coreP, now) {
   /* Not in the cache, so it will read the database: the day's count first. */
   const tDay = Date.now();
   const no = await mayRead(request, env);
-  if (no) return fmt === "json" ? restJson(no, url) : restPage(no, q, st, adv, url, env);
+  if (no) { log({ status: 429, mode: "ceiling" }); return fmt === "json" ? restJson(no, url) : restPage(no, q, st, adv, url, env); }
+  /* What the day's rows allow (searchbudget.js). A map's box and an exact
+   * position are people's; a signed key is a caller we know. */
+  const bud = await budget(env, ctx, Date.now());
+  if (bud.mode === "static") {
+    log({ status: 503, mode: "static" });
+    return fmt === "json" ? restJson({ why: "rest", until: Date.now() + 3600e3 }, url, 503)
+                          : restPage({ why: "rest", until: Date.now() + 3600e3 }, q, st, adv, url, env, 503);
+  }
+  const lean = leanFor(bud, st, page, bud.mode === "tight" && heavy(st, page) && (await accessPass(request, env)) === "valid");
   ran = true;
 
   /* Each step's time goes out as a Server-Timing header, so a slow answer
@@ -2438,9 +2591,9 @@ async function answer(request, env, url, ctx, coreP, now) {
     adv ? null : lap("cal", eventData(env)),
     (!boolQ || /[฀-๿]/.test(qm)) ? lap("dict", getCore()) : null,
     lap("aux", aux(db)),
-    adv ? new Map() : lap("learn", learnedFor(db, qm)),
+    adv || lean ? new Map() : lap("learn", learnedFor(db, qm)),
     adv ? null : lap("answers", answerDocs(env)),
-    adv || boolQ || !qm ? null : lap("meaning", meaningSoon(env, qm, ctx).catch(() => null)),
+    adv || boolQ || !qm || lean || !bud.vec ? null : lap("meaning", meaningSoon(env, qm, ctx).catch(() => null)),
     qaM && (qaM.kind === "fx" || qaM.kind === "tr") ? lap("quick", quickData(qaM, env, ctx).catch(() => null)) : null,
   ]);
   const qaB = quickHtml(qaM, qaD);
@@ -2466,7 +2619,7 @@ async function answer(request, env, url, ctx, coreP, now) {
    * 2026-10-20: เจ, "vegetarian", was lifted out of the shop ปฐมเจ, the match
    * became ปฐม, and the shop was not found). A run of the words that holds a
    * lifted word and is itself in some page's title keeps the query whole. */
-  if (!adv && intent.said.length) {
+  if (!adv && !lean && intent.said.length) {
     const lc = (x) => String(x).toLowerCase();
     const runs = q.split(/\s+/).filter((t) => intent.said.some((w) => lc(t) !== lc(w) && lc(t).includes(lc(w))));
     const m = runs.map((t) => phrase(t, seg)).filter(Boolean).map((p) => `title_s : ${p}`).join(" OR ");
@@ -2487,7 +2640,7 @@ async function answer(request, env, url, ctx, coreP, now) {
       } catch { /* lifted as before */ }
     }
   }
-  const common = boolQ ? new Set() : await lap("common", commonWords(db, qm, seg));
+  const common = boolQ || lean ? new Set() : await lap("common", commonWords(db, qm, seg));
   const pl = boolQ ? planBoolean(qm, seg) : planSimple(qm, seg, thes, { keep, common });
   st.fields = !!pl.fields;
   const sites = Array.from(new Set(pl.sites.concat(st.site ? [st.site] : []))).slice(0, 8);
@@ -2513,7 +2666,7 @@ async function answer(request, env, url, ctx, coreP, now) {
                  kind: st.kind, sec: st.sec, has: st.has, bbox: st.bbox, today: when.today,
                  open: openIds(ax.scheds, when.minute), learn, pins: adv ? new Map() : pinsFor(q),
                  prefer: adv ? [] : preferOf(intent.heard, { phrase, seg, scheds: ax.scheds, openAt }),
-                 sem: semBoost(meaning) };
+                 sem: semBoost(meaning), words: (pl.items || []).map((it) => it.text) };
   const wantFacets = !lucky && fmt !== "json";
 
   /* What the box understood besides the words, said in one line each. */
@@ -2556,17 +2709,19 @@ async function answer(request, env, url, ctx, coreP, now) {
 
   let rows = [], total = 0, note = "", used = "", fault = "", answered = null, fixUsed = {};
   let facets = { sites: null, dates: null, total0: 0 };
+  let more = false;                                  // lean: the set was cut, there are more matches
   const tried = [];
   const attempt = async (step) => {
     tried.push(step.match);
     try {
-      const r = await lap("query", run(db, step.match, opts, wantFacets, today, st));
-      rows = r.rows; total = r.total; used = narrow(step.match, opts);
+      const r = await lap("query", lean ? leanRun(db, step.match, opts, st, ctx, !!bud.tripped, env) : run(db, step.match, opts, wantFacets, today, st));
+      rows = r.rows; total = r.total; more = !!r.more; used = narrow(step.match, opts);
       if (r.facets) facets = r.facets;
       if (total) { note = step.note; answered = step.match; }
       return total > 0;
     } catch (e) {
       fault = String(e && e.message || e);
+      if (overloaded(fault)) trip(Date.now(), env, ctx);
       used = narrow(step.match, opts);
       return true;                                   // stop: asking again will not help
     }
@@ -2576,7 +2731,7 @@ async function answer(request, env, url, ctx, coreP, now) {
    * two; then any of the words. Each step only when the one before fell short. */
   /* The shelf the words name is looked up beside the first query, not after
    * it: it depends on the words, not on the answer (one round trip saved). */
-  const doorOk = pl.mode === "simple" && (page === 1 || lucky) && !st.site && !st.kind && !st.sec &&
+  const doorOk = !lean && pl.mode === "simple" && (page === 1 || lucky) && !st.site && !st.kind && !st.sec &&
                  !st.has.length && doorWords.split(" ").length <= 3;
   const doorQuery = (fx) => {
     const forms = [doorWords, qm].concat(pl.names || [], Object.values(fx).flat())
@@ -2589,12 +2744,12 @@ async function answer(request, env, url, ctx, coreP, now) {
   const doorP = doorOk ? doorQuery({}).catch(() => null) : null;
   /* People's own pages (ownfind.js): the page maker is asked beside the index,
    * waits its few hundred ms at most, and an empty list is the fallback. */
-  const ownP = ownWanted({ q: qm, adv, boolQ, lucky, page, sort: st.sort, site: st.site, kind: st.kind,
+  const ownP = !lean && ownWanted({ q: qm, adv, boolQ, lucky, page, sort: st.sort, site: st.site, kind: st.kind,
                            sec: st.sec, has: st.has, from: st.from, to: st.to })
     ? lap("own", ownPagesSoon(env, qm, st.pin)) : null;
   let partials = pl.steps.filter((x) => x.partial);
   for (const step of pl.steps.filter((x) => !x.partial)) if (await attempt(step)) break;
-  if (!fault && pl.mode === "simple" && total <= 2 && pl.items) {
+  if (!fault && !lean && pl.mode === "simple" && total <= 2 && pl.items) {
     const fix = await lap("spell", nearSpell(db, pl.items, seg));
     if (Object.keys(fix).length) {
       const keepRows = { rows, total, note, used, facets, answered };
@@ -2641,6 +2796,13 @@ async function answer(request, env, url, ctx, coreP, now) {
       const m = mergeOwn(rows, live, { HAS, today: when.today }, ax);
       rows = m.rows; ax = m.aux; total += m.added;
     }
+  }
+  /* The database would not answer plain words: the meaning search, which does
+   * not use it, gives what it finds (2026-12-12). */
+  let instead = [];
+  if (fault && faultKind(fault) === "engine" && !filters && page === 1 && !boolQ && qm && bud.vec) {
+    const m = mean && mean.hits ? mean : await lap("meaning", meaningSoon(env, qm, ctx).catch(() => null));
+    instead = ((m && m.hits) || []).slice(0, 10);
   }
   const ms = Date.now() - t0;
   const timing = Object.entries(T).map(([k, v]) => `${k};dur=${v}`).concat(`total;dur=${ms}`).join(", ");
@@ -2714,9 +2876,15 @@ async function answer(request, env, url, ctx, coreP, now) {
         };
       }),
     });
-    return new Response(body, { status: 200, headers: {
-      "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*",
+    log({ cache: "miss", mode: lean ? "lean" : bud.mode, vec: !!mean, urls: fault ? [] : rows.map((r) => r.url), bytes: body.length });
+    const res = new Response(body, { status: 200, headers: {
+      "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", ...(offered ? { link: offered } : {}),
       "cache-control": `public, max-age=60, s-maxage=${CACHE_S}`, "x-fleet-ms": String(ms), "server-timing": timing } });
+    /* kept like the page (2026-12-12): a JSON question asked twice read the database twice */
+    if (cache && ckey && !fault && !(mean && mean.late) && !(qaD && qaD.late)) {
+      try { ctx.waitUntil(cache.put(ckey, res.clone()).catch(() => {})); } catch { /* next asker fills it */ }
+    }
+    return res;
   }
 
   /* The page as built, for the good / not-it line (judgePanel): what a
@@ -2738,7 +2906,7 @@ async function answer(request, env, url, ctx, coreP, now) {
     ms, built: new Date().toISOString(),
   });
   let c = null;
-  if (adv) { try { c = await counts(db); } catch { c = null; } }
+  if (adv && !lean) { try { c = await counts(db); } catch { c = null; } }
   let body = head(adv) + (adv ? booleanForm(q, st, c) : simpleForm(q, st));
   if (pl.error) body += `<p class="note">${esc(pl.error)}</p>`;
   body += leadHtml(intent.heard, { top: rows.find((r) => /^https:\/\/motdang\.net\/(cm|cr)\/p\//.test(r.url || "")) || null, q: qm, today: when.today, esc }) + saidHtml;
@@ -2746,12 +2914,15 @@ async function answer(request, env, url, ctx, coreP, now) {
   const calB = calHtml(calM, today.getTime());
   const calFirst = calM && (calM.when || calM.asked);
   body += (page === 1 ? qaB : "") + (calFirst ? calB : "") + answerPanel(ansHit, qm) + siteCards(siteHits) + (calFirst ? "" : calB);
-  if (fault) {
+  if (instead.length) {
+    body += `<p class="note">ดัชนีคำไม่ว่าง — ผลตามความหมาย · the word index is busy; these are by meaning</p>` + rescueHtml(instead, esc);
+  } else if (fault) {
     body += faultHtml(fault);
   } else if (!total && qaB) {
     /* the box was the answer */
   } else if (!total) {
-    body += `<p class="count">ไม่พบ · 0 pages found.</p>`;
+    body += more ? `<p class="count">ไม่พบใน ${num(SET_N)} หน้าที่ตรงที่สุด · none among the ${num(SET_N)} best matches</p>`
+                 : `<p class="count">ไม่พบ · 0 pages found.</p>`;
     /* A filter, not the words, may be what emptied the page — so say which
      * ones are on and put the way out beside the news. */
     const off = activeNarrowers(url, st);
@@ -2761,8 +2932,9 @@ async function answer(request, env, url, ctx, coreP, now) {
       : `<p class="note">ลองคำอื่น สะกดอีกแบบ หรือตัดคำออก · try another word, another spelling, or fewer words.</p>`;
     body += judgePanel(q, qm, snapOf(), false);
   } else {
-    const shown = total > TOTAL_CAP ? `${num(TOTAL_CAP)}+` : num(total);
+    const shown = total > TOTAL_CAP ? `${num(TOTAL_CAP)}+` : more ? `${num(total)}+` : num(total);
     body += `<p class="count">พบ ${shown} หน้า · ${shown} pages found${total > MAX_PAGE * st.n ? ` · แสดง ${num(MAX_PAGE * st.n)} แรก · first ${num(MAX_PAGE * st.n)} shown` : ""}</p>`;
+    if (offered) body += offerLine(q);
     if (note) body += `<p class="note">${esc(note)}</p>`;
     body += judgePanel(q, qm, snapOf(), rows.length > 0);
     if (st.sort !== "rank" && total > WINDOW) {
@@ -2788,10 +2960,13 @@ async function answer(request, env, url, ctx, coreP, now) {
   }
   /* The words found two pages or fewer: the closest pages by meaning. */
   if (!fault && page === 1) body += rescueHtml(rescueRows(meaning, rows, total), esc);
-  const engineDown = fault && faultKind(fault) === "engine";
-  const res = html(shell(`${q} · ค้นหา · Search · มดแดง`, body, "noindex,follow"),
-    engineDown ? 503 : 200, {
-      "cache-control": engineDown || (mean && mean.late) || (qaD && qaD.late) ? "no-store" : `public, max-age=60, s-maxage=${CACHE_S}`,
+  const engineDown = fault && faultKind(fault) === "engine" && !instead.length;
+  const keepNot = !!instead.length;
+  log({ status: engineDown ? 503 : 200, cache: "miss", mode: instead.length ? "meaning" : lean ? "lean" : bud.mode, vec: !!mean || !!instead.length,
+        urls: instead.length ? instead.map((h) => h.url) : fault ? [] : rows.map((r) => r.url), bytes: body.length });
+  const res = html(shell(`${q} · ค้นหา · Search · มดแดง`, body, "noindex,follow", offered ? offerHead(q) : ""),
+    engineDown ? 503 : 200, { ...(offered ? { link: offered } : {}),
+      "cache-control": engineDown || keepNot || (mean && mean.late) || (qaD && qaD.late) ? "no-store" : `public, max-age=60, s-maxage=${CACHE_S}`,
       "x-fleet-ms": String(ms), "server-timing": timing,
       "x-fleet-match": encodeURIComponent(used).slice(0, 900).replace(/%[0-9A-F]?$/, ""),
       ...(engineDown ? { "retry-after": "60" } : {}) });

@@ -14,6 +14,7 @@
  *
  * Any failure (no binding, AI down, index empty) answers null and /find is
  * the word search it was. */
+import { spent } from "./searchbudget.js";
 export const MODEL = "@cf/baai/bge-m3";
 const TOP_K = 20;            // the most Vectorize returns with full metadata
 const FLOOR = 0.37;          // below this cosine a page is not boosted (noise tops 0.33 on the full index, 10/4)
@@ -75,6 +76,7 @@ export async function meaningFor(env, q) {
   if (k.length < 2) return null;
   const memo = MEMO.get(k);
   if (memo && Date.now() - memo.at < MEMO_MS) return memo.hits;
+  spent({ vec: 1 });                                  // the day's count (searchbudget.js)
   const e = await env.AI.run(MODEL, { text: [k] });
   const v = e && e.data && e.data[0];
   if (!v) return null;

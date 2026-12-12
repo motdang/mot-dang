@@ -24,6 +24,7 @@
  * LIFT_MAX of its own score — never past a title-match tier — and only once
  * the evidence floor is met. learnLift() is the formula; white-label-ai's
  * src/learn.js carries the same one for the assistant. */
+import { armOf, expOn, logEvent } from "./offer.js";
 
 export const FLOOR_SHOWN = 20;     // impressions before a page can move
 export const FLOOR_TAPS = 3;       // people's taps (quick returns taken off) before a page can move
@@ -113,6 +114,11 @@ export async function findSense(request, env, classify) {
       for (const t of taps) row("tap", t.u, t.ms, t.r);
     }
   } catch { /* counting is never worth an error */ }
+  /* The same for the experiment (offer.js): do people still tap what they find? */
+  if (!back && env.MACHINE_LOG) {
+    const { arm, qh } = await armOf(d.q, env, expOn(env));
+    await logEvent(env, request, { kind: taps.length ? "tap" : "view", arm, qh, status: 204 });
+  }
 
   /* The learning store counts people only. A machine's taps are in
    * search_eye with its own label and never move a ranking. */

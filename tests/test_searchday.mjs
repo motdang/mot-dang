@@ -34,7 +34,7 @@ console.log("the count");
 /* ---- the site side, over a count that lives here */
 const store = mem();
 let cfg = config({ DAY_MAX: "2", HARD_MAX: "50", PASS_MAX: "5", PAST: "check" }), asked = 0, broken = false;
-const SEARCH_DAY = { idFromName: (n) => n, get: () => ({ take: async (who) => { asked++; if (broken) throw new Error("down"); return take(store, cfg, who); } }) };
+const SEARCH_DAY = { idFromName: (n) => n, get: () => ({ spend: async () => ({ mode: "full", vec: true, exp: false, ceiling: true }), take: async (who) => { asked++; if (broken) throw new Error("down"); return take(store, cfg, who); } }) };
 let reads = 0, ai = 0;
 const SEARCH = { prepare(text) { return { text, bind() { return this; }, async all() { reads++; return { results: [] }; }, async first() { reads++; return null; } }; },
   async batch(st) { reads += st.length; return st.map(() => ({ results: [] })); } };
@@ -57,7 +57,7 @@ reads = 0; ai = 0;
 let r = await find("/search.html?q=noodle&n=50");
 ok(r.status === 429 && r.h.get("x-search-day") === "ask", "the next search gets the check");
 ok(reads === 0 && ai === 0, "no database and no model call");
-ok(r.body.includes("cf-turnstile") && r.body.includes('value="/search.html?q=noodle&amp;n=50"') && r.body.includes('href="/advanced.html"'), "the widget, the way back, the place filters");
+ok(r.body.includes("cf-turnstile") && r.body.includes('value="/find?q=noodle&amp;n=50"') && r.body.includes('href="/advanced.html"'), "the widget, the way back, the place filters");
 ok(r.h.get("cache-control") === "no-store", "the check page is not kept");
 const n0 = asked;
 await find("/find?q=rice"); await find("/find?q=more&adv=1");

@@ -9,8 +9,8 @@ export const midnight = (now) => (dayOf(now) + 1) * DAY - TZ;
 
 const whole = (v, d) => (/^\d+$/.test(String(v ?? "").trim()) ? Number(v) : d);
 export function config(env) {
-  const max = whole(env.DAY_MAX, 1000);
-  return { max, hard: Math.max(max, whole(env.HARD_MAX, max)), passMax: whole(env.PASS_MAX, 100),
+  const max = whole(env.DAY_MAX, 1000) || Infinity;      // 0 = no ceiling
+  return { max, hard: max === Infinity ? max : Math.max(max, whole(env.HARD_MAX, max)), passMax: whole(env.PASS_MAX, 100),
            past: env.PAST === "rest" ? "rest" : "check" };
 }
 

@@ -1,0 +1,59 @@
+EXPERIMENT mh1 — plan, written 2026-12-12 before the first day
+
+QUESTION
+Do machines that already use the search take a cheaper way to the same records when the search offers it where they stand?
+
+HYPOTHESES
+H1  Queries in the offer arm cost fewer computed answers per unique record delivered than queries in the control arm, by 10% or more.
+H0  No difference, or less than 10%.
+
+WHAT DIFFERS
+Control: the search as it is (full, or lean under the day's row budget), the 402 as it is.
+Offer:   the same, plus four mentions of one address, /find/all.json?q=<the same words>: a line under the count, a tag in the head, a Link header, and three lines in the 402.
+Both arms have the same index, the same filters, the same 402, the same price (USD 0.01) and the same limits. /find/all is open to everyone; only the mention differs.
+
+UNIT AND ASSIGNMENT
+The unit is the query: its words folded for case, width and spaces, without filters, page number or address. HMAC-SHA256 with a secret key, one bit: offer or control. One query is in one arm for 14 days, for every caller. Every filter and page of it is in the same arm, so a crawl of one query's filter links stays inside an arm and a page kept in Cloudflare's cache is right for whoever asks.
+Not assigned by caller: most of the traffic in question carries browser strings from thousands of home networks, and a caller cannot be followed without keeping addresses.
+
+KNOWN CONTAMINATION
+A caller meets both arms and can learn the address from one and use it for the other. /machines, /machines.json and llms.txt name /find/all to everyone. Both pull the arms together, so they hide an effect; they do not make one. Uses in the control arm are counted and reported.
+
+DATES
+2026-12-13 00:00 UTC to 2026-12-27 00:00 UTC.
+
+WHAT IS RECORDED
+One row an event in the dataset machine_eye: arm; keyed hash of the words; status; cache hit or miss; full or lean; which of the four mentions was used; the classifier's name for the caller; a 5-character hash of each record delivered (first delivery; a cached copy delivers the same ones); database rows; time; size. `group` is a keyed hash of network number, TLS fingerprint and the day, for counting retries within a day. No words, no IP address, no network number.
+
+PRIMARY MEASURE
+Computed answers per unique record delivered. Computed: a page, JSON answer or whole answer worked out for that request (not a stored copy, status 200). Unique records: distinct (query, record) pairs, summed over an arm's queries. Improvement = 1 - offer / control. 95% interval: bootstrap of whole queries, 2,000 draws, seed 20261213.
+
+SUCCESS, all four
+1. improvement 10% or more
+2. the interval is above zero
+3. adoption: 30 or more uses of an offered mention, on 10 or more offer queries, and a larger share of offer queries than control queries with a whole answer
+4. records per query in the offer arm at least 90% of control: fewer answers because callers left is not success
+
+WHAT SUCCESS WOULD NOT SHOW
+One whole answer carries up to 1,000 records and a page carries 10, so a few takers move the primary measure a long way even if nobody reads fewer pages. The report therefore always gives the measure without whole answers ("did page reading fall?") beside it, and the cost in dollars.
+
+ALSO REPORTED
+Uses by mention and by caller; 402s; repeats and retries; median and 95th percentile time; 5xx; lean answers; rows; counted cost; people's taps on results in each arm.
+
+STOPS
+- counted cost of the offered route USD 15 (search-count, by itself)
+- 27 December 00:00 UTC (by itself)
+- a day with 5xx over 5% of search answers and over 50 of them, in an arm-neutral count (the daily job switches it off)
+- people: from 200 result pages a side, taps in the offer arm less than half of control (the daily job switches it off)
+- no adoption: 10,000 offers and no use (the daily job switches it off)
+USD 5 of the USD 20 is not assigned to anything.
+
+POWER, FROM SIMULATION (simulate.py; made-up traffic)
+See SIMULATION.txt. Real traffic moves from about 170 search answers an hour (12 December, 00:00 to 02:40 UTC) to tens of thousands (11 December, and 12 December from 02:44 UTC); what the fortnight brings is not known.
+
+CHANGES TO THIS PLAN
+2026-12-12, before the first day and before any arm was shown:
+- A lean answer can now be worked out from a set of matches kept in R2 or at the Cloudflare location, with no database read. It still counts as computed. The report adds a line that counts only answers that read the database.
+- Filtered searches look among the best 10,000 matches. Both arms.
+- When the word index is busy, plain words are answered by meaning. Both arms.
+Any later change is added here with its date, and the analysis is run both ways.

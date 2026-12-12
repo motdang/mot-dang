@@ -14,6 +14,7 @@
  * moves a step once paid use can be counted. */
 import { classify } from "./classify.js";
 import { accessPass } from "./crawlpay.js";
+import { armOf, expOn, offerText, offerLink, allUrl, logEvent } from "./offer.js";
 
 const LADDER = ["0.001", "0.002", "0.005", "0.01", "0.02", "0.05", "0.1"];
 export const PRICE = LADDER[3];                       // USD a search
@@ -40,7 +41,7 @@ async function ledger(env) {
 const n0 = (x) => Number(x || 0).toLocaleString("en-US");
 const usd = (x) => Number(x || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function askText(agent, me, j) {
+export function askText(agent, me, j, offer = null) {
   const who = agent === "(no user-agent)" ? "A client that sends no User-Agent" : agent;
   const lines = [`402 · Payment required · motdang.net search`, ``];
   if (me && me.d30) {
@@ -65,6 +66,7 @@ export function askText(agent, me, j) {
       ``);
   }
   lines.push(
+    ...(offer || []),
     `Three ways in:`,
     ``,
     `1. Work. One small check on a motdang.net record (same place? names match? phone matches?)`,
@@ -84,7 +86,7 @@ export function askText(agent, me, j) {
   return lines.join("\n");
 }
 
-export async function searchGate(request, env, url) {
+export async function searchGate(request, env, url, ctx) {
   if (!gated(url.pathname)) return null;
   const { category, agent } = classify(request.headers.get("user-agent") || "",
     { asn: request.cf?.asn, headers: request.headers });
@@ -92,6 +94,11 @@ export async function searchGate(request, env, url) {
   if (await accessPass(request, env) === "valid") return null;
   const j = await ledger(env);
   const me = j && j.agents ? j.agents[agent] : null;
+  /* the experiment (offer.js): half the queries' 402 also names the free route */
+  const q = url.pathname === "/api/translate" ? "" : url.searchParams.get("q") || "";
+  const { arm, qh } = await armOf(q, env, expOn(env));
+  const offer = arm === "offer";
+  if (ctx && q) try { ctx.waitUntil(logEvent(env, request, { kind: "402", arm, qh, status: 402, page: parseInt(url.searchParams.get("p") || "1", 10) || 1 })); } catch { /* none */ }
   const required = {
     x402Version: 2,
     error: `Search is for people; machines pay with one check or USD ${PRICE} a search`,
@@ -103,16 +110,17 @@ export async function searchGate(request, env, url) {
                key: { header: "x-ant-key", query: "ant_key", cookie: "ant_key" }, lasts_seconds: 86400 },
     }],
     extra: { price_usd_per_search: PRICE, contact: MAIL, pages: "https://motdang.net/sitemap.xml",
+             ...(offer ? { free: { what: "every match for these words in one request, up to 1,000 records, no key", url: allUrl(url.origin, q, "json", "p"), everything: `${url.origin}/machines.json` } } : {}),
              you: me ? { agent, ...me } : { agent }, month: j ? j.month : null, updated: j ? j.updated : null },
   };
   const wantsJson = /application\/json/.test(request.headers.get("accept") || "") || url.searchParams.get("format") === "json";
-  const body = wantsJson ? JSON.stringify(required, null, 2) : askText(agent, me, j);
+  const body = wantsJson ? JSON.stringify(required, null, 2) : askText(agent, me, j, offer ? offerText(url.origin, q) : null);
   return new Response(request.method === "HEAD" ? null : body, {
     status: 402,
     headers: {
       "payment-required": btoa(unescape(encodeURIComponent(JSON.stringify(required)))),
       "crawler-price": `USD ${PRICE}`,
-      link: `<${WORK_URL}>; rel="payment"`,
+      link: `<${WORK_URL}>; rel="payment"` + (offer ? ", " + offerLink(url.origin, q) : ""),
       "content-type": wantsJson ? "application/json; charset=utf-8" : "text/plain; charset=utf-8",
       "cache-control": "no-store",
       "x-robots-tag": "noindex",

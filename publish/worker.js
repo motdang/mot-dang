@@ -52,6 +52,8 @@ import { SCHEMA_VERSION, queryPlaces, findPlace, slugCandidates, minuteOfWeek,
 import { RowStore, refineSig } from "./rowstore.js";
 import SEARCHCORE from "./searchcore.js";
 import { fleetSearch } from "./fleetsearch.js";
+import { allFind, ownsAll } from "./allfind.js";
+import { machines, ownsMachines } from "./machines.js";
 import { translateApi } from "./quickanswer.js";
 import { cachedGet } from "./r2cache.js";
 
@@ -1297,7 +1299,7 @@ async function serve(request, env, ctx) {
     return shareSense(request, env, classify);
   /* The translator in the search box (quickanswer.js). */
   /* Machines pay for the search, or do one check (searchgate.js). */
-  { const ask = await searchGate(request, env, url); if (ask) return ask; }
+  { const ask = await searchGate(request, env, url, ctx); if (ask) return ask; }
   if (url.pathname === "/api/translate")
     return translateApi(url, env, request);
   /* The check a search asks for past the day's ceiling (searchday.js). */
@@ -1366,6 +1368,15 @@ async function serve(request, env, ctx) {
    * one must, it is v2 at a different address with v1 still running. */
   if (url.pathname.startsWith("/api/v1"))
     return api(request, env, url, url.pathname.slice(7), ctx);
+
+  /* Every match in one request (allfind.js), open to every caller. */
+  if (ownsAll(url.pathname))
+    return allFind(request, env, url, ctx, () => edgeCore(env));
+  /* The machines' front door, the data files, and the lines that point there. */
+  if (ownsMachines(url.pathname)) {
+    const m = await machines(request, env, url);
+    if (m) return m;
+  }
 
   if (fleetOwns(url))
     return fleetSearch(request, env, url, ctx, () => edgeCore(env));

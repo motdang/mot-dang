@@ -28,6 +28,13 @@ compatibility_date = "2026-07-01"
 binding = "SITE"
 bucket_name = "mot-dang-site"
 
+# The whole data set and its daily changes (publish/feed.py on motdang-server),
+# served at /feed/ by publish/machines.js. Its own bucket: the site's deploy
+# deletes what docs/ no longer holds.
+[[r2_buckets]]
+binding = "FEED"
+bucket_name = "motdang-feed"
+
 # The edge count (Nan's decision 2026-09-05, arrivals note A1). One row per
 # request, written from inside this Worker — see the block at the foot of
 # worker.js for what a row holds and what it deliberately leaves out.
@@ -52,9 +59,17 @@ dataset = "traffic_eye"
 binding = "SEARCH_LOG"
 dataset = "search_eye"
 
-# The day's count of searches (searchday.js, Nan 2026-12-12), held by the
-# search-count Worker, which also holds the ceiling. Deploy search-count first.
-# Unbound, the search has no ceiling.
+# One row per search event for the 14-day experiment (publish/offer.js,
+# 2026-12-12): the arm, a keyed hash of the words, rows read, record hashes.
+# No words, no IP address. Unbound, nothing is written.
+[[analytics_engine_datasets]]
+binding = "MACHINE_LOG"
+dataset = "machine_eye"
+
+# The day's rows read by the search (searchbudget.js) and, when it is switched
+# on, the ceiling of searches (searchday.js), one number for every location,
+# held by the search-count Worker. Deploy search-count first. Unbound, the
+# search reads without a limit and the experiment is off.
 [[durable_objects.bindings]]
 name = "SEARCH_DAY"
 class_name = "SearchDay"
@@ -123,6 +138,11 @@ database_id = "15b25cdc-8cc1-4c85-9c2f-96d7c697dea1"
 # "true" ONLY after RESEND_KEY is set and you have okayed the consent copy.
 [vars]
 MAILING_LIST_LIVE = "true"
+# THE 14-DAY EXPERIMENT (publish/offer.js). Off outside these dates, off when EXP
+# is not "on", and off within a minute when search-count's EXP says "off".
+EXP = "on"
+EXP_FROM = "2026-12-13T00:00:00Z"
+EXP_UNTIL = "2026-12-27T00:00:00Z"
 # The check past the day's ceiling (searchday.js): the Turnstile widget's public
 # key here, its other half as the secret TURNSTILE_SECRET. Empty: past the
 # ceiling the search closes until midnight instead.
