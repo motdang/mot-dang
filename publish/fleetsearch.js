@@ -1259,7 +1259,9 @@ let SET_VER = "", SET_VER_AT = 0;
 export function leanPick(all, o, day) {
   const mask = (o.has || []).reduce((m, h) => (HAS[h] && h !== "events" ? m | HAS[h] : m), 0);
   const open = new Set(o.open || []);
-  return all.filter((r) => (!o.from || r.lastmod >= o.from) && (!o.to || r.lastmod <= o.to) && (!o.kind || r.kind === o.kind) &&
+  const words = o.in === "title" || o.in === "url" ? (o.words || []).map((w) => String(w).toLowerCase()) : [];
+  const col = (r) => String((o.in === "url" ? r.url : r.title) || "").toLowerCase();
+  return all.filter((r) => words.every((w) => col(r).includes(w)) && (!o.from || r.lastmod >= o.from) && (!o.to || r.lastmod <= o.to) && (!o.kind || r.kind === o.kind) &&
     (!o.sec || r.sec === o.sec) && (!o.site || o.site === r.site || o.site === r.host) &&
     (!o.bbox || (r.lat != null && r.lat >= o.bbox[1] && r.lat <= o.bbox[3] && r.lon >= o.bbox[0] && r.lon <= o.bbox[2])) &&
     (Number(r.has || 0) & mask) === mask && (!(o.has || []).includes("events") || ((r.has & HAS.events) && r.evu >= day)) &&
@@ -1286,9 +1288,19 @@ export function leanOrder(rows, o, day) {
   return out.sort((a, b) => sc.get(a) - sc.get(b) || a.id - b.id);
 }
 
-async function leanRun(db, match, o, st, ctx, calm) {
+/* A set outlives its location in R2 (bucket motdang-feed, _set/, gone after a
+ * day by the bucket's own rule), so thirty locations asking for the same words
+ * make one database read. One write is USD 0.0000045; made only while answers
+ * are lean. */
+async function setFrom(env, id) {
+  try { const o = env.FEED && await env.FEED.get(id); return o ? await o.json() : null; } catch { return null; }
+}
+
+async function leanRun(db, match, o, st, ctx, calm, env) {
   if (!SET_VER || Date.now() - SET_VER_AT > 300e3) { SET_VER = await indexVersion(db); SET_VER_AT = Date.now(); }
-  const m = matchFor(match, { ...o, sites: o.qsites || [] });
+  const local = !o.fields && (o.words || []).length > 0;          // title-only and address-only are picked here too
+  const m = matchFor(match, { ...o, in: local ? "all" : o.in, sites: o.qsites || [] });
+  if (!local) o = { ...o, in: "all" };
   const id = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(m))), (x) => x.toString(16).padStart(2, "0")).join("");
   let cache = null, key = null, all = null;
   try {
@@ -1297,11 +1309,15 @@ async function leanRun(db, match, o, st, ctx, calm) {
     const hit = await cache.match(key);
     if (hit) all = await hit.json();
   } catch { cache = null; }
+  const far = `_set/${SET_VER.replace(/[^\w-]/g, "")}/${id}`;
+  const keep = (rows) => { if (cache && key) try { ctx.waitUntil(cache.put(key, new Response(JSON.stringify(rows), { headers: { "content-type": "application/json", "cache-control": `public, max-age=${SET_KEEP_S}` } })).catch(() => {})); } catch { /* next asker fills it */ } };
+  if (!all) { all = await setFrom(env, far); if (all) keep(all); }
   if (!all) {
     const r = await db.prepare(`SELECT ${COLS}, k.sec, k.score, k.evc, f.rank FROM (SELECT rowid AS id, rank FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ${SET_N}) f` +
                                " JOIN pages p ON p.id = f.id JOIN keys k ON k.id = f.id").bind(m).all();
     all = r.results || [];
-    if (cache && key) try { ctx.waitUntil(cache.put(key, new Response(JSON.stringify(all), { headers: { "content-type": "application/json", "cache-control": `public, max-age=${SET_KEEP_S}` } })).catch(() => {})); } catch { /* next asker fills it */ }
+    keep(all);
+    if (env.FEED) try { ctx.waitUntil(env.FEED.put(far, JSON.stringify(all)).catch(() => {})); } catch { /* the location's copy is enough */ }
   }
   const day = o.today, picked = leanPick(all, { ...o, site: st.site }, day);
   const cut = all.length >= SET_N;
@@ -2642,7 +2658,7 @@ async function answer(request, env, url, ctx, coreP, now) {
                  kind: st.kind, sec: st.sec, has: st.has, bbox: st.bbox, today: when.today,
                  open: openIds(ax.scheds, when.minute), learn, pins: adv ? new Map() : pinsFor(q),
                  prefer: adv ? [] : preferOf(intent.heard, { phrase, seg, scheds: ax.scheds, openAt }),
-                 sem: semBoost(meaning) };
+                 sem: semBoost(meaning), words: (pl.items || []).map((it) => it.text) };
   const wantFacets = !lucky && fmt !== "json";
 
   /* What the box understood besides the words, said in one line each. */
@@ -2690,7 +2706,7 @@ async function answer(request, env, url, ctx, coreP, now) {
   const attempt = async (step) => {
     tried.push(step.match);
     try {
-      const r = await lap("query", lean ? leanRun(db, step.match, opts, st, ctx, !!bud.tripped) : run(db, step.match, opts, wantFacets, today, st));
+      const r = await lap("query", lean ? leanRun(db, step.match, opts, st, ctx, !!bud.tripped, env) : run(db, step.match, opts, wantFacets, today, st));
       rows = r.rows; total = r.total; more = !!r.more; used = narrow(step.match, opts);
       if (r.facets) facets = r.facets;
       if (total) { note = step.note; answered = step.match; }
@@ -2772,6 +2788,13 @@ async function answer(request, env, url, ctx, coreP, now) {
       const m = mergeOwn(rows, live, { HAS, today: when.today }, ax);
       rows = m.rows; ax = m.aux; total += m.added;
     }
+  }
+  /* The database would not answer plain words: the meaning search, which does
+   * not use it, gives what it finds (2026-12-12). */
+  let instead = [];
+  if (fault && faultKind(fault) === "engine" && !filters && page === 1 && !boolQ && qm && bud.vec) {
+    const m = mean && mean.hits ? mean : await lap("meaning", meaningSoon(env, qm, ctx).catch(() => null));
+    instead = ((m && m.hits) || []).slice(0, 10);
   }
   const ms = Date.now() - t0;
   const timing = Object.entries(T).map(([k, v]) => `${k};dur=${v}`).concat(`total;dur=${ms}`).join(", ");
@@ -2883,7 +2906,9 @@ async function answer(request, env, url, ctx, coreP, now) {
   const calB = calHtml(calM, today.getTime());
   const calFirst = calM && (calM.when || calM.asked);
   body += (page === 1 ? qaB : "") + (calFirst ? calB : "") + answerPanel(ansHit, qm) + siteCards(siteHits) + (calFirst ? "" : calB);
-  if (fault) {
+  if (instead.length) {
+    body += `<p class="note">ดัชนีคำไม่ว่าง — ผลตามความหมาย · the word index is busy; these are by meaning</p>` + rescueHtml(instead, esc);
+  } else if (fault) {
     body += faultHtml(fault);
   } else if (!total && qaB) {
     /* the box was the answer */
@@ -2927,11 +2952,13 @@ async function answer(request, env, url, ctx, coreP, now) {
   }
   /* The words found two pages or fewer: the closest pages by meaning. */
   if (!fault && page === 1) body += rescueHtml(rescueRows(meaning, rows, total), esc);
-  const engineDown = fault && faultKind(fault) === "engine";
-  log({ status: engineDown ? 503 : 200, cache: "miss", mode: lean ? "lean" : bud.mode, vec: !!mean, urls: fault ? [] : rows.map((r) => r.url), bytes: body.length });
+  const engineDown = fault && faultKind(fault) === "engine" && !instead.length;
+  const keepNot = !!instead.length;
+  log({ status: engineDown ? 503 : 200, cache: "miss", mode: instead.length ? "meaning" : lean ? "lean" : bud.mode, vec: !!mean || !!instead.length,
+        urls: instead.length ? instead.map((h) => h.url) : fault ? [] : rows.map((r) => r.url), bytes: body.length });
   const res = html(shell(`${q} · ค้นหา · Search · มดแดง`, body, "noindex,follow", offered ? offerHead(q) : ""),
     engineDown ? 503 : 200, { ...(offered ? { link: offered } : {}),
-      "cache-control": engineDown || (mean && mean.late) || (qaD && qaD.late) ? "no-store" : `public, max-age=60, s-maxage=${CACHE_S}`,
+      "cache-control": engineDown || keepNot || (mean && mean.late) || (qaD && qaD.late) ? "no-store" : `public, max-age=60, s-maxage=${CACHE_S}`,
       "x-fleet-ms": String(ms), "server-timing": timing,
       "x-fleet-match": encodeURIComponent(used).slice(0, 900).replace(/%[0-9A-F]?$/, ""),
       ...(engineDown ? { "retry-after": "60" } : {}) });

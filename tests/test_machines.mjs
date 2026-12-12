@@ -162,6 +162,18 @@ console.log("the results page");
   fresh({ ...FULL, exp: false }); await budget(env, ctx); const st = await find("/find?q=" + encodeURIComponent(offerQ)); ok(!st.body.includes("/find/all"), "the counter's stop reaches the page");
 }
 
+{
+  fresh({ ...FULL, mode: "lean" }); const far = new Map(); let puts = 0;
+  const e2 = { ...env, FEED: { get: async (k) => (far.has(k) ? { json: async () => JSON.parse(far.get(k)) } : null), put: async (k, v) => { puts++; far.set(k, v); } } };
+  await find("/find?q=noodle", e2); kept.clear(); const n = reads; const r = await find("/find?q=noodle&in=title&sec=Food", e2);
+  ok(puts === 1 && reads - n <= 1 && r.status === 200 && r.body.includes('class="t"'), "lean: another location takes the set from the bucket, title-only included");
+  fresh(FULL); down = "D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.";
+  const e3 = { ...env, AI: { run: async () => ({ data: [[0.1]] }) }, FIND_VEC: { query: async () => ({ matches: [{ score: 0.9, metadata: { u: "https://motdang.net/cm/p/x.html", t: "By meaning" } }] }) } };
+  const m = await find("/find?q=somewhere+quiet", e3); ok(m.status === 200 && m.body.includes("By meaning") && m.h.get("cache-control") === "no-store", "the database down, plain words: results by meaning, not kept");
+  forgetBudget(); const m2 = await find("/find?q=somewhere+quiet&kind=place&sec=Food", e3); ok(m2.status === 503, "with filters: 503, as before");
+  down = "";
+}
+
 console.log("filters and orders worked out in the Worker");
 {
   const R = (id, x) => ({ id, site: "a", host: "a.net", lastmod: "2026-12-0" + id, kind: "place", sec: "s", has: 0, title: "T" + id, url: "u" + id, rank: -id, score: id, evc: 0, lat: null, lon: null, ...x });

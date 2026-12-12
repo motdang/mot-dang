@@ -141,7 +141,7 @@ export async function machines(request, env, url) {
   /* /feed/… from its own bucket, which the site's deploy does not touch */
   if (!env.FEED) return null;
   const key = p.replace(/^\/feed\/?/, "") || "manifest.json";
-  if (!/^[\w./-]{1,160}$/.test(key) || key.includes("..")) return null;
+  if (!/^[\w./-]{1,160}$/.test(key) || key.includes("..") || key.startsWith("_")) return null;
   const obj = await env.FEED.get(key, { onlyIf: request.headers, range: request.headers });
   if (!obj) return new Response(JSON.stringify({ error: "no such file", manifest: `${o}/feed/manifest.json` }), { status: 404, headers: { "content-type": "application/json", ...OPEN } });
   const dated = /\d{4}-\d{2}-\d{2}/.test(key);                    // a dated file never changes
