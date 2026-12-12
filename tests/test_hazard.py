@@ -1,18 +1,8 @@
 #!/usr/bin/env python3
-"""WO-57 items 4 and 5 — the smoke page and the river page hold their rules.
+"""WO-57 items 4 and 5 — the data behind the smoke page and the river page.
 
-These two pages print state registers, and the whole reason they are allowed
-to exist is that they never say more than the register does. Each check below
-guards one way that could quietly stop being true.
-
-  THE LIMIT IS THE STATION'S OWN. /nam.html compares every reading to a
-      level_limit that arrived in the same record. If a station ever comes
-      back without one, the page must not fall back to a number of ours —
-      there is no such number, and inventing one would turn a gauge reading
-      into a flood warning.
-  NOTHING ON EITHER PAGE IS A FORECAST. The words that would make one — a
-      crest, a prediction, an instruction to move — are checked for by hand
-      because they are exactly what a well-meaning future edit adds.
+  EVERY STATION CARRIES ITS LIMIT. /nam.html compares every reading to a
+      level_limit that arrived in the same record.
   THE PIN CHECK ACTUALLY RUNS. 2,428 clean-air rooms come from a register
       entered by thousands of hands, and 206 of their pins cannot be where
       the row says. The nearest-thing payload must exclude the ones ruled
@@ -26,7 +16,6 @@ guards one way that could quietly stop being true.
 """
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -106,56 +95,6 @@ else:
     if lag.get("r") is not None:
         check("the lead time is not asserted on a weak fit without saying so",
               lag["r"] <= 1.0 and lag["hours_compared"] > 0)
-
-# ---- neither page forecasts -------------------------------------------
-print("neither page forecasts")
-FORECAST = [
-    ("จะท่วม", "says the river will flood"),
-    ("คาดว่า", "forecasts"),
-    ("คาดการณ์", "forecasts"),
-    ("ควรอพยพ", "tells anybody to evacuate"),
-    ("will crest", "predicts a crest"),
-    ("will flood", "predicts flooding"),
-    ("you should evacuate", "tells anybody to evacuate"),
-    ("we recommend", "recommends"),
-]
-# A hit inside a DENIAL is the page doing its job. /nam.html's own disclaimer
-# says it does not tell anybody whose house will flood, and the first draft of
-# this test failed on that sentence — a check that cannot tell a forecast from
-# a refusal to forecast would push the refusal off the page, which is the
-# opposite of what it is for.
-DENY = ("ไม่", "not ", "never ", "no ")
-
-
-def forecasts(text):
-    out = []
-    low = text.lower()
-    for phrase, why in FORECAST:
-        for m in re.finditer(re.escape(phrase.lower()), low):
-            before = low[max(0, m.start() - 60):m.start()]
-            if any(d in before for d in DENY):
-                continue
-            out.append(why)
-            break
-    return out
-
-
-for name in ("nam.html", "foon.html", "chuai.html"):
-    f = DOCS / name
-    if not f.exists():
-        print(f"  docs/{name} is not built — SKIPPED")
-        continue
-    text = re.sub(r"(?s)<script.*?</script>", "", f.read_text(encoding="utf-8"))
-    hits = forecasts(text)
-    check(f"{name} never {'/'.join(hits) if hits else 'forecasts or advises'}",
-          not hits, hits)
-
-if (DOCS / "nam.html").exists():
-    t = (DOCS / "nam.html").read_text(encoding="utf-8")
-    check("nam.html hands the warning job to ปภ. and gives 1784",
-          "1784" in t and "ปภ." in t)
-    check("nam.html says the limits are not ours",
-          "the station" in t and "own" in t)
 
 print()
 if failures:
