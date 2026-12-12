@@ -78,6 +78,8 @@ import { live, ownsLive, resolve } from "./live.js";
 import { shareSense } from "./sharesense.js";
 import { toHttps, sendToRules, askCrawler, askWork, record } from "./edge_gate.js";
 import { accessPass } from "./crawlpay.js";
+import { searchGate } from "./searchgate.js";
+import { passDoor, PASS_PATH } from "./searchday.js";
 export { toHttps };
 import { accounts } from "./accounts.js";
 import { me, ownsMe } from "./me.js";
@@ -1294,8 +1296,13 @@ async function serve(request, env, ctx) {
   if (url.pathname === "/api/share")
     return shareSense(request, env, classify);
   /* The translator in the search box (quickanswer.js). */
+  /* Machines pay for the search, or do one check (searchgate.js). */
+  { const ask = await searchGate(request, env, url); if (ask) return ask; }
   if (url.pathname === "/api/translate")
-    return translateApi(url, env);
+    return translateApi(url, env, request);
+  /* The check a search asks for past the day's ceiling (searchday.js). */
+  if (url.pathname === PASS_PATH)
+    return passDoor(request, env, url);
   /* What people tap on /find, and whether they come back (findlearn.js). */
   if (url.pathname === "/api/find")
     return findSense(request, env, classify);

@@ -154,7 +154,7 @@ Licensing: nan@motdang.net
 `;
 
 const enc = new TextEncoder();
-async function mac(secret, msg) {
+export async function mac(secret, msg) {
   const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
   return btoa(String.fromCharCode(...s)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 22);

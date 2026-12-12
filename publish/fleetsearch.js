@@ -23,7 +23,8 @@
 
 import { eventData, calMatch, calHtml, CAL_CSS } from "./calfind.js";
 import { quickMatch, quickData, quickHtml, quickJson, QA_CSS } from "./quickanswer.js";
-import { cachedGet } from "./r2cache.js";
+import { cachedGet, cachedJson } from "./r2cache.js";
+import { mayRead, restJson, restHeaders, clock, PASS_PATH } from "./searchday.js";
 import { norm, loose, edits, slack, INTENT_RULES } from "./searchcore.js";
 import { learnedFor } from "./findlearn.js";
 import { trustedGuess } from "./where.js";
@@ -199,6 +200,9 @@ const MAX_PAGE = 100;
 /* How deep a reader can go, and therefore how much a sort other than
  * relevance has to order: the same window either way. */
 const WINDOW = 1000;
+/* Counts stop here: the total and the side counts cover the best TOTAL_CAP
+ * matches, as far as a reader can page. Past it the page says 1,000+. */
+const TOTAL_CAP = WINDOW;
 const MAX_Q = 300;
 const CACHE_S = 600;
 /* Below this many results, a page the reader has narrowed offers the way back
@@ -928,9 +932,13 @@ export function sql(match, opts) {
   const binds = [matchFor(match, o)].concat(kf.binds);
   const where = ["fts MATCH ?"].concat(kf.where);
   const join = kf.where.length ? " JOIN keys q ON q.id = fts.rowid" : "";
-  /* The window count rides along with the rows: one statement answers both
-   * "which ten" and "how many altogether". */
-  const inner = `SELECT fts.rowid AS id, rank, count(*) OVER () AS total FROM fts${join}` +
+  /* How many altogether is its own statement, counted no further than
+   * TOTAL_CAP + 1. A window count(*) OVER () made D1 read every match again
+   * (ร้าน: 300,000 rows read against 199 without it), and D1 bills per row
+   * read. */
+  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM fts${join} WHERE ${where.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
+                  binds: binds.slice() };
+  const inner = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${n} OFFSET ${offset}`;
   const names = (o.names && o.names.length ? o.names : o.name ? [o.name] : []).filter(Boolean);
   const learned = o.learn && o.learn.size ? Array.from(o.learn).slice(0, 24) : [];
@@ -939,7 +947,7 @@ export function sql(match, opts) {
     /* Only rowid and rank inside the window: reading fts.title_s there pulled
      * the stored text of every match before the cut — 3.4 s on D1 for ร้าน
      * (80,478 matches) against 85 ms without it. The title comes from keys. */
-    const win = `SELECT fts.rowid AS id, rank, count(*) OVER () AS total FROM fts${join}` +
+    const win = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${RANK_WIN}`;
     const tb = [];
     let sc = rankScore(o, names, tb);
@@ -970,18 +978,18 @@ export function sql(match, opts) {
                    ` FROM (SELECT w.id, w.total, ${sc} AS sc FROM (${win}) w JOIN keys k ON k.id = w.id${lj}` +
                    ` ORDER BY sc, w.id LIMIT ${n} OFFSET ${offset}) f` +
                    ` JOIN pages p ON p.id = f.id JOIN keys k ON k.id = f.id ORDER BY f.sc, f.id`,
-             binds: tb.concat(binds) };   // the score's ? come first in the text
+             binds: tb.concat(binds), count };   // the score's ? come first in the text
   }
   if (sort === "rank") {
     return { text: `SELECT ${COLS}, f.total` +
                    ` FROM (${inner}) f JOIN pages p ON p.id = f.id JOIN keys k ON k.id = f.id` +
-                   ` ORDER BY f.rank`, binds };
+                   ` ORDER BY f.rank`, binds, count };
   }
   /* Any other order is taken over the window the reader can actually reach —
    * the best ${WINDOW} matches — not over one page of it and not over an
    * answer of 60,000 they can never page to. The ids are ordered through the
    * narrow keys table, so only the ten rows that survive are read whole. */
-  const win = `SELECT fts.rowid AS id, count(*) OVER () AS total FROM fts${join}` +
+  const win = `SELECT fts.rowid AS id, 0 AS total FROM fts${join}` +
               ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${WINDOW}`;
   /* Nearest orders the rows that answer the words — in the title or the
    * address — and puts the pages that only mention them after: "khao soi"
@@ -1002,6 +1010,7 @@ export function sql(match, opts) {
             ` JOIN pages p ON p.id = w.id JOIN keys k ON k.id = w.id` +
             ` ORDER BY w.g DESC, ${po && "w." + po}${orderBy(sort, o, "k", "p")}`,
       binds: [`{title_s url_s} : (${match})`].concat(pb, binds),
+      count,
     };
   }
   return {
@@ -1011,6 +1020,7 @@ export function sql(match, opts) {
           ` JOIN pages p ON p.id = w.id JOIN keys k ON k.id = w.id` +
           ` ORDER BY ${orderBy(sort, o, "k", "p")}`,
     binds,
+    count,
   };
 }
 
@@ -1136,7 +1146,8 @@ export function facetSql(match, opts, today) {
   return {
     text: `SELECT q.site, q.host, q.kind, q.sec, count(*) AS n, sum(q.lastmod >= ?) AS d7,` +
           ` sum(q.lastmod >= ?) AS d30, sum(q.lastmod >= ?) AS d365, ${sums.join(", ")}` +
-          ` FROM fts JOIN keys q ON q.id = fts.rowid WHERE ${["fts MATCH ?"].concat(kf.where).join(" AND ")}` +
+          ` FROM (SELECT rowid FROM fts WHERE fts MATCH ? ORDER BY rank LIMIT ${TOTAL_CAP}) m JOIN keys q ON q.id = m.rowid` +
+          (kf.where.length ? ` WHERE ${kf.where.join(" AND ")}` : "") +
           ` GROUP BY q.site, q.host, q.kind, q.sec`,
     binds: [day(7), day(30), day(365), matchFor(match, { ...o, sites: o.qsites || [] }), ...kf.binds],
   };
@@ -1204,7 +1215,7 @@ const FACETS_MAX = 300;
 
 async function run(db, match, opts, facets, today, st) {
   const main = sql(match, opts);
-  const stmts = [db.prepare(main.text).bind(...main.binds)];
+  const stmts = [db.prepare(main.text).bind(...main.binds), db.prepare(main.count.text).bind(...main.count.binds)];
   let fkey = null, groups = null;
   if (facets) {
     const f = facetSql(match, opts, today);
@@ -1213,16 +1224,17 @@ async function run(db, match, opts, facets, today, st) {
     if (hit && Date.now() - hit.at < CACHE_S * 1000) groups = hit.groups;
     else stmts.push(db.prepare(f.text).bind(...f.binds));
   }
-  const res = stmts.length > 1 ? await db.batch(stmts) : [await stmts[0].all()];
+  const res = await db.batch(stmts);
   const rows = (res[0].results) || [];
-  if (facets && !groups && res[1]) {
-    groups = res[1].results || [];
+  const n = rows.length ? Number(((res[1].results || [])[0] || {}).n || 0) : 0;
+  if (facets && !groups && res[2]) {
+    groups = res[2].results || [];
     if (FACETS.size >= FACETS_MAX) FACETS.delete(FACETS.keys().next().value);
     FACETS.set(fkey, { at: Date.now(), groups });
   }
   return {
     rows,
-    total: rows.length ? Number(rows[0].total) : 0,
+    total: n,
     facets: facets && groups ? facetsFrom(groups, st) : null,
   };
 }
@@ -1332,22 +1344,40 @@ async function commonWords(db, q, seg) {
   return out;
 }
 
+/* Which load of the index this is (load.py's timestamp): one row, so what is
+ * worked out from a whole table can wait in the colo cache under its name. */
+async function indexVersion(db) {
+  const r = await db.prepare("SELECT v FROM meta WHERE k = 'generated'").all();
+  return String(((r.results || [])[0] || {}).v || "");
+}
+const KEEP_INDEX_S = 6 * 3600;
+
 /* The week schedules (keys.sk → minute intervals) and the English beside each
- * section name, read once per isolate and kept as long as the counts are. */
+ * section name, read once per isolate and kept as long as the counts are. A
+ * fresh isolate reads them from the colo cache: 884 rows a time came to 29
+ * million on 11 Dec 2026. */
 let AUX = null, AUX_AT = 0;
 async function aux(db) {
   if (AUX && Date.now() - AUX_AT < CACHE_S * 1000) return AUX;
   const out = { scheds: new Map(), secEn: {} };
-  try {
+  const read = async () => {
     /* sec_en travels in ordered ~45 KB pieces (sec_en:000, :001, …) because
      * the whole map is past D1's per-statement limit; joined back here. */
     const [s, m] = await db.batch([db.prepare("SELECT k, iv FROM scheds"),
                                    db.prepare("SELECT v FROM meta WHERE k LIKE 'sec_en:%' ORDER BY k")]);
-    for (const r of s.results || []) {
-      try { out.scheds.set(Number(r.k), JSON.parse(r.iv)); } catch { /* one bad row is one lamp */ }
+    return { s: (s.results || []).map((r) => [Number(r.k), r.iv]), m: (m.results || []).map((r) => r.v).join("") };
+  };
+  const whole = (v) => { try { return !!(v.s.length && v.m && JSON.parse(v.m)); } catch { return false; } };
+  try {
+    let fresh = null;
+    /* A copy taken while a load is under way is used and not kept. */
+    const keep = async () => { fresh = await read(); return whole(fresh) ? fresh : null; };
+    const ver = await indexVersion(db);
+    const got = (ver && await cachedJson(`aux/${encodeURIComponent(ver)}`, KEEP_INDEX_S, keep)) || fresh || await read();
+    for (const [k, iv] of got.s) {
+      try { out.scheds.set(k, JSON.parse(iv)); } catch { /* one bad row is one lamp */ }
     }
-    const blob = (m.results || []).map((r) => r.v).join("");
-    if (blob) { try { out.secEn = JSON.parse(blob); } catch { /* a torn map is no English, not a crash */ } }
+    if (got.m) { try { out.secEn = JSON.parse(got.m); } catch { /* a torn map is no English, not a crash */ } }
   } catch { /* an index loaded before these tables existed: no lamps, no English */ }
   AUX = out; AUX_AT = Date.now();
   return AUX;
@@ -1360,16 +1390,17 @@ export function openIds(scheds, minute) {
 }
 
 let COUNTS = null, COUNTS_AT = 0;
+const countsHeld = () => COUNTS && Date.now() - COUNTS_AT < CACHE_S * 1000;
 async function counts(db) {
   if (COUNTS && Date.now() - COUNTS_AT < CACHE_S * 1000) return COUNTS;
-  const [sites, meta] = await db.batch([
-    db.prepare("SELECT site, host, count(*) AS n FROM keys GROUP BY site, host ORDER BY n DESC"),
-    db.prepare("SELECT k, v FROM meta"),
-  ]);
-  const m = {};
-  for (const r of meta.results || []) m[r.k] = r.v;
-  COUNTS = { sites: sites.results || [], meta: m,
-             total: (sites.results || []).reduce((a, r) => a + Number(r.n), 0) };
+  /* This reads every page's row (248,000), so it waits in the colo cache too. */
+  const ver = await indexVersion(db);
+  const read = async () => {
+    const r = await db.prepare("SELECT site, host, count(*) AS n FROM keys GROUP BY site, host ORDER BY n DESC").all();
+    return (r.results || []).length ? r.results : null;
+  };
+  const sites = (ver ? await cachedJson(`counts/${encodeURIComponent(ver)}`, KEEP_INDEX_S, read) : await read()) || [];
+  COUNTS = { sites, meta: { generated: ver }, total: sites.reduce((a, r) => a + Number(r.n), 0) };
   COUNTS_AT = Date.now();
   return COUNTS;
 }
@@ -1794,6 +1825,26 @@ function sitesList(c) {
   }).join("");
   const when = c.meta.generated ? dmy(c.meta.generated) : "";
   return `<p class="count">${num(c.total)} หน้า จาก ${c.sites.length} ไซต์ · ${num(c.total)} pages from ${c.sites.length} sites${when ? ` · ${when}` : ""}</p><div class="sites">${rows}</div>`;
+}
+
+/* Past the day's ceiling (searchday.js): a check that opens the search, or the
+ * hour it opens again. Both carry the ways round the site that read no
+ * database: the place filters run in the reader's own browser. */
+const BROWSE = [["/advanced.html", "กรองสถานที่ · place filters"], ["/cm/", "เชียงใหม่ · Chiang Mai"], ["/cr/", "เชียงราย · Chiang Rai"],
+                ["/map.html", "แผนที่ · the map"], ["/calendar.html", "ปฏิทิน · what is on"], ["/sites/", "ทุกเว็บ · every site"]];
+function restPage(no, q, st, adv, url, env) {
+  const ask = no.why === "ask";
+  const said = ask
+    ? `<p class="count">เช็กหนึ่งครั้งแล้วค้นต่อ · One check, then your search</p>
+<form id="sd" method="post" action="${PASS_PATH}"><input type="hidden" name="back" value="${esc(url.pathname + url.search)}">
+<div class="cf-turnstile" data-sitekey="${esc(env.TURNSTILE_SITEKEY)}" data-action="search" data-callback="sdGo"></div>
+<noscript><p class="note">ต้องเปิด JavaScript · The check needs JavaScript</p></noscript></form>
+<script>function sdGo(){document.getElementById("sd").submit()}</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
+    : `<p class="count">การค้นหาพักถึง ${clock(no.until)} น. · Search is resting until ${clock(no.until)}, Chiang Mai time</p>`;
+  const links = `<p class="note">${BROWSE.map(([h, l]) => `<a href="${h}">${l}</a>`).join("<br>")}</p>`;
+  return html(shell("ค้นหา · Search · มดแดง", head(adv) + (adv ? booleanForm(q, st, null) : simpleForm(q, st)) + said + links,
+                    "noindex,follow"), 429, restHeaders(no));
 }
 
 /* Every link on a results page carries the whole state, so a filter never
@@ -2319,11 +2370,13 @@ async function answer(request, env, url, ctx, coreP, now) {
   }
   const db = env.SEARCH;
 
+  let ran = false;                                   // this request is in the day's count
+
   /* The front: the box and every site, counted. A query of nothing but signs
    * ("  -  *  title:) gets the same page with a line saying why. */
   const front = async (said) => {
     let c = null;
-    try { c = await counts(db); } catch { /* the front still opens */ }
+    try { if (countsHeld() || ran || !(await mayRead(request, env))) c = await counts(db); } catch { /* the front still opens */ }
     const body = head(adv) + (adv ? booleanForm(q, st, c) : simpleForm(q, st)) +
                  (said || "") + sitesList(c);
     return html(shell(adv ? "ตรรกะ · Boolean search · มดแดง" : "ค้นหา · Search · มดแดง", body, q ? "noindex,follow" : "index,follow",
@@ -2351,9 +2404,15 @@ async function answer(request, env, url, ctx, coreP, now) {
     }
   } catch { cache = null; }
 
+  /* Not in the cache, so it will read the database: the day's count first. */
+  const tDay = Date.now();
+  const no = await mayRead(request, env);
+  if (no) return fmt === "json" ? restJson(no, url) : restPage(no, q, st, adv, url, env);
+  ran = true;
+
   /* Each step's time goes out as a Server-Timing header, so a slow answer
    * says where it was slow. */
-  const T = {};
+  const T = env.SEARCH_DAY ? { day: Date.now() - tDay } : {};
   const lap = async (k, p) => {
     const s = Date.now();
     try { return await p; } finally { T[k] = (T[k] || 0) + Date.now() - s; }
@@ -2702,7 +2761,8 @@ async function answer(request, env, url, ctx, coreP, now) {
       : `<p class="note">ลองคำอื่น สะกดอีกแบบ หรือตัดคำออก · try another word, another spelling, or fewer words.</p>`;
     body += judgePanel(q, qm, snapOf(), false);
   } else {
-    body += `<p class="count">พบ ${num(total)} หน้า · ${num(total)} pages found${total > MAX_PAGE * st.n ? ` · แสดง ${num(MAX_PAGE * st.n)} แรก · first ${num(MAX_PAGE * st.n)} shown` : ""}</p>`;
+    const shown = total > TOTAL_CAP ? `${num(TOTAL_CAP)}+` : num(total);
+    body += `<p class="count">พบ ${shown} หน้า · ${shown} pages found${total > MAX_PAGE * st.n ? ` · แสดง ${num(MAX_PAGE * st.n)} แรก · first ${num(MAX_PAGE * st.n)} shown` : ""}</p>`;
     if (note) body += `<p class="note">${esc(note)}</p>`;
     body += judgePanel(q, qm, snapOf(), rows.length > 0);
     if (st.sort !== "rank" && total > WINDOW) {

@@ -45,10 +45,22 @@ import { crawlAsk, crawlListen, workAsk, workOn } from "./crawlpay.js";
  * position IS the schema, and a row written out of order is a silently wrong
  * number rather than an error.
  */
-export function record(request, response, env, ms) {
-  if (!env.TRAFFIC) return; // not bound — nothing to do, and nothing to say
+/* THE SEARCH BAR HAS ITS OWN LOG (Nan, 2026-12-07: "leave them out of the log,
+ * but allow me to continue analyzing them on my own"). Requests to the search
+ * pages, and the rows written beside them (shares, crawlpay), go to the
+ * search_eye dataset in the same blob order; traffic_eye, which Voight-Kampff
+ * reads and exports, no longer carries them. Unbound, they are not written.
+ * Read them with search_log.py. */
+const SEARCH_BAR = new Set(["/find", "/find/", "/find.html", "/search", "/search/", "/search.html"]);
+export const searchBar = (pathname) => SEARCH_BAR.has(pathname);
 
+export function record(request, response, env, ms) {
   const url = new URL(request.url);
+  const ds = searchBar(url.pathname) ? env.SEARCH_LOG : env.TRAFFIC;
+  if (!ds) return; // not bound — nothing to do, and nothing to say
+  /* the side rows below read env.TRAFFIC; on a search page that is search_eye */
+  if (ds !== env.TRAFFIC) env = Object.assign({}, env, { TRAFFIC: ds });
+
   /* A map beacon is not an arrival: mapSense writes its own rows. Nor is a
    * live share's position, sent every few seconds for an hour. */
   if (url.pathname === "/api/map" || url.pathname === "/api/share" || url.pathname.startsWith("/api/find") || url.pathname.startsWith("/api/live")) return;

@@ -42,7 +42,7 @@ const post = (body, ua = "Mozilla/5.0 Chrome") => new Request("https://motdang.n
 
 test("a person's leave writes impressions, taps, the via credit and the rephrase", async () => {
   const db = fakeDb(), rows = [];
-  const env = { SEARCH: db, TRAFFIC: { writeDataPoint: (r) => rows.push(r) } };
+  const env = { SEARCH: db, SEARCH_LOG: { writeDataPoint: (r) => rows.push(r) } };
   const r = await findSense(post({ e: "leave", q: "Khao soi nimman", pq: "khao soi", pqt: 0, first: 1,
     shown: ["https://motdang.net/cm/p/a.html", "https://motdang.net/cm/p/b.html", "javascript:alert(1)"],
     taps: [{ u: "https://motdang.net/cm/p/b.html", r: 2, ms: 4100 }] }), env, classify);
@@ -70,7 +70,7 @@ test("machines are counted in traffic_eye and never reach the learning store", a
   const db = fakeDb(), rows = [];
   await findSense(post({ e: "leave", q: "khao soi", first: 1, shown: ["https://motdang.net/x.html"],
     taps: [{ u: "https://motdang.net/x.html", r: 1, ms: 50 }] }, "GPTBot/1.2"),
-    { SEARCH: db, TRAFFIC: { writeDataPoint: (r) => rows.push(r) } }, classify);
+    { SEARCH: db, SEARCH_LOG: { writeDataPoint: (r) => rows.push(r) } }, classify);
   assert.equal(db.ran.length, 0);
   assert.equal(rows[0].blobs[1], "ai");
   const F = fakeDb();
@@ -175,7 +175,7 @@ test("a person's not-it: one judged row, ✓ ✕ into learn under the matched wo
     headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0 Chrome", "sec-fetch-site": "same-origin" },
     body: JSON.stringify({ q: "khao soi open now", qm: "khao soi", v: "bad", why: ["kind"], y: [A], n: [B],
       want: "Khao Soi Mae Sai", snap: JSON.stringify({ rows: [[1, B], [2, A]] }), lang: "en" }) }),
-    { SEARCH: db, TRAFFIC: { writeDataPoint: (x) => rows.push(x) } }, classify);
+    { SEARCH: db, SEARCH_LOG: { writeDataPoint: (x) => rows.push(x) } }, classify);
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { ok: true, id: 7 });
   const ins = db.ran.find((s) => /INSERT INTO judged/.test(s.text));

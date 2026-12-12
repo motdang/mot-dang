@@ -11,7 +11,7 @@
  * second beacon with the time spent away: under POGO_MS that tap is a miss.
  *
  * Two places it lands:
- *   traffic_eye — one row per event (blob4 "/api/find", blob8 "FIND"), with
+ *   search_eye (since 2026-12-07; traffic_eye before) — one row per event (blob4 "/api/find", blob8 "FIND"), with
  *     the people/machines column, like the map and share rows. double1 is 0.
  *   motdang-search D1 — three small tables beside the index, counted only for
  *     people (classify() says "human"): learn (query key × url: shown, taps,
@@ -96,10 +96,10 @@ export async function findSense(request, env, classify) {
   if (back && !back.u) return done;
 
   const row = (e, u, ms, rank) => {
-    if (!env.TRAFFIC) return;
+    if (!env.SEARCH_LOG) return;
     let short = "";
     try { const x = new URL(u); short = (x.host + x.pathname).slice(0, 96); } catch { /* none */ }
-    env.TRAFFIC.writeDataPoint({
+    env.SEARCH_LOG.writeDataPoint({
       blobs: [url.host, category, agent, "/api/find", request.cf?.country || "XX", "204", "(same site)",
               "FIND", e, qk.slice(0, 64), short, pqk.slice(0, 64)],
       doubles: [0, 204, ms, rank, 1],
@@ -115,7 +115,7 @@ export async function findSense(request, env, classify) {
   } catch { /* counting is never worth an error */ }
 
   /* The learning store counts people only. A machine's taps are in
-   * traffic_eye with its own label and never move a ranking. */
+   * search_eye with its own label and never move a ranking. */
   if (category !== "human" || !env.SEARCH) return done;
   const db = env.SEARCH;
   const up = (cols) => db.prepare(
@@ -287,7 +287,7 @@ export async function findJudge(request, env, classify) {
   let id = 0, failed = false;
   if (qk) {
     try {
-      env.TRAFFIC && env.TRAFFIC.writeDataPoint({
+      env.SEARCH_LOG && env.SEARCH_LOG.writeDataPoint({
         blobs: [url.host, category, agent, "/api/find", request.cf?.country || "XX", "200", "(same site)",
                 "FIND", `judge-${f.v}`, qk.slice(0, 64), f.why.join(","), ""],
         doubles: [0, 200, f.y.length, f.n.length, 1],

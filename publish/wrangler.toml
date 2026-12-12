@@ -46,6 +46,20 @@ bucket_name = "mot-dang-site"
 binding = "TRAFFIC"
 dataset = "traffic_eye"
 
+# The search bar's own log (Nan, 2026-12-07): /find, /search and the result
+# feedback rows, out of traffic_eye, read with search_log.py.
+[[analytics_engine_datasets]]
+binding = "SEARCH_LOG"
+dataset = "search_eye"
+
+# The day's count of searches (searchday.js, Nan 2026-12-12), held by the
+# search-count Worker, which also holds the ceiling. Deploy search-count first.
+# Unbound, the search has no ceiling.
+[[durable_objects.bindings]]
+name = "SEARCH_DAY"
+class_name = "SearchDay"
+script_name = "search-count"
+
 # The fleet search index (fleetsearch/README.md): every page of every site on
 # the roster, in FTS5. Filled by `python3 fleetsearch/load.py --remote` — a
 # content step, like deploy.py; the Worker only changes when the query or the
@@ -109,6 +123,10 @@ database_id = "15b25cdc-8cc1-4c85-9c2f-96d7c697dea1"
 # "true" ONLY after RESEND_KEY is set and you have okayed the consent copy.
 [vars]
 MAILING_LIST_LIVE = "true"
+# The check past the day's ceiling (searchday.js): the Turnstile widget's public
+# key here, its other half as the secret TURNSTILE_SECRET. Empty: past the
+# ceiling the search closes until midnight instead.
+TURNSTILE_SITEKEY = ""
 # THE WEEKLY ISSUE (newsletter.js). Off unless exactly "true": an issue POSTed
 # to /newsletter/send goes only to NEWSLETTER_TEST, never to the confirmed list.
 # The POST is checked against the NEWSLETTER_TOKEN secret (token get NEWSLETTER_TOKEN).
