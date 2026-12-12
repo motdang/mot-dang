@@ -25,6 +25,9 @@ import { eventData, calMatch, calHtml, CAL_CSS } from "./calfind.js";
 import { quickMatch, quickData, quickHtml, quickJson, QA_CSS } from "./quickanswer.js";
 import { cachedGet, cachedJson } from "./r2cache.js";
 import { mayRead, restJson, restHeaders, clock, PASS_PATH } from "./searchday.js";
+import { budget, metered, leanFor, heavy, overloaded, trip } from "./searchbudget.js";
+import { armOf, expOn, offerHead, offerLine, offerLink, logEvent } from "./offer.js";
+import { accessPass } from "./crawlpay.js";
 import { norm, loose, edits, slack, INTENT_RULES } from "./searchcore.js";
 import { learnedFor } from "./findlearn.js";
 import { trustedGuess } from "./where.js";
@@ -64,7 +67,7 @@ const SORTS = {
 /* What a row can be filtered on. The bits are keys.has, written by
  * fleetsearch/load.py (HAS there); `open` is worked out from keys.sk and the
  * week schedules at the moment of asking, so it has no bit of its own. */
-const HAS = { photo: 1, contact: 2, toilet: 4, events: 8, hours: 16, map: 32 };
+export const HAS = { photo: 1, contact: 2, toilet: 4, events: 8, hours: 16, map: 32 };
 const HAS_KEYS = ["photo", "contact", "toilet", "events", "hours", "open"];
 /* [0] is a sprite id in docs/icons.svg, not an emoji — no emoji in shipped UI
  * (ICON-POLICY.md); rendered through sicon(). open-now reuses the clock with a
@@ -203,6 +206,9 @@ const WINDOW = 1000;
 /* Counts stop here: the total and the side counts cover the best TOTAL_CAP
  * matches, as far as a reader can page. Past it the page says 1,000+. */
 const TOTAL_CAP = WINDOW;
+/* A lean answer (searchbudget.js): ranked inside the best LEAN_WIN matches,
+ * counted no further than LEAN_CAP, without side counts or meaning search. */
+const LEAN_WIN = 100, LEAN_CAP = 200;
 const MAX_Q = 300;
 const CACHE_S = 600;
 /* Below this many results, a page the reader has narrowed offers the way back
@@ -936,19 +942,20 @@ export function sql(match, opts) {
    * TOTAL_CAP + 1. A window count(*) OVER () made D1 read every match again
    * (ร้าน: 300,000 rows read against 199 without it), and D1 bills per row
    * read. */
-  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM fts${join} WHERE ${where.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
+  const count = { text: `SELECT count(*) AS n FROM (SELECT 1 FROM fts${join} WHERE ${where.join(" AND ")} LIMIT ${(o.lean ? LEAN_CAP : TOTAL_CAP) + 1})`,
                   binds: binds.slice() };
   const inner = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
                 ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${n} OFFSET ${offset}`;
   const names = (o.names && o.names.length ? o.names : o.name ? [o.name] : []).filter(Boolean);
   const learned = o.learn && o.learn.size ? Array.from(o.learn).slice(0, 24) : [];
   const pinned = o.pins && o.pins.size ? Array.from(o.pins).slice(0, 8) : [];
-  if (sort === "rank" && offset < RANK_WIN) {
+  const rankWin = o.lean ? LEAN_WIN : RANK_WIN;
+  if (sort === "rank" && offset < rankWin) {
     /* Only rowid and rank inside the window: reading fts.title_s there pulled
      * the stored text of every match before the cut — 3.4 s on D1 for ร้าน
      * (80,478 matches) against 85 ms without it. The title comes from keys. */
     const win = `SELECT fts.rowid AS id, rank, 0 AS total FROM fts${join}` +
-                ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${RANK_WIN}`;
+                ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${rankWin}`;
     const tb = [];
     let sc = rankScore(o, names, tb);
     /* What people tapped for these words (findlearn.js): a bounded multiplier
@@ -990,7 +997,7 @@ export function sql(match, opts) {
    * answer of 60,000 they can never page to. The ids are ordered through the
    * narrow keys table, so only the ten rows that survive are read whole. */
   const win = `SELECT fts.rowid AS id, 0 AS total FROM fts${join}` +
-              ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${WINDOW}`;
+              ` WHERE ${where.join(" AND ")} ORDER BY rank LIMIT ${o.lean ? LEAN_CAP : WINDOW}`;
   /* Nearest orders the rows that answer the words — in the title or the
    * address — and puts the pages that only mention them after: "khao soi"
    * nearest was a fishball shop, a ramen bar and a cooking school. */
@@ -1832,7 +1839,7 @@ function sitesList(c) {
  * database: the place filters run in the reader's own browser. */
 const BROWSE = [["/advanced.html", "กรองสถานที่ · place filters"], ["/cm/", "เชียงใหม่ · Chiang Mai"], ["/cr/", "เชียงราย · Chiang Rai"],
                 ["/map.html", "แผนที่ · the map"], ["/calendar.html", "ปฏิทิน · what is on"], ["/sites/", "ทุกเว็บ · every site"]];
-function restPage(no, q, st, adv, url, env) {
+function restPage(no, q, st, adv, url, env, status = 429) {
   const ask = no.why === "ask";
   const said = ask
     ? `<p class="count">เช็กหนึ่งครั้งแล้วค้นต่อ · One check, then your search</p>
@@ -1844,7 +1851,7 @@ function restPage(no, q, st, adv, url, env) {
     : `<p class="count">การค้นหาพักถึง ${clock(no.until)} น. · Search is resting until ${clock(no.until)}, Chiang Mai time</p>`;
   const links = `<p class="note">${BROWSE.map(([h, l]) => `<a href="${h}">${l}</a>`).join("<br>")}</p>`;
   return html(shell("ค้นหา · Search · มดแดง", head(adv) + (adv ? booleanForm(q, st, null) : simpleForm(q, st)) + said + links,
-                    "noindex,follow"), 429, restHeaders(no));
+                    "noindex,follow"), status, restHeaders(no));
 }
 
 /* Every link on a results page carries the whole state, so a filter never
@@ -1886,14 +1893,14 @@ function sicon(id, cls) {
  * (the same way out before the page is quite empty). */
 function activeNarrowers(url, st) {
   const off = [];
-  if (st.site) off.push(`<a href="${withParams(url, { site: "" })}">ทุกไซต์ · all sites</a>`);
-  if (st.since || st.from || st.to) off.push(`<a href="${withParams(url, { since: "", from: "", to: "" })}">ทุกช่วง · any date</a>`);
-  if (st.in !== "all") off.push(`<a href="${withParams(url, { in: "" })}">ทั้งหน้า · anywhere on the page</a>`);
-  if (st.kind) off.push(`<a href="${withParams(url, { kind: "" })}">ทุกประเภท · every type</a>`);
-  if (st.sec) off.push(`<a href="${withParams(url, { sec: "" })}">ทุกหมวด · every section</a>`);
+  if (st.site) off.push(`<a rel="nofollow" href="${withParams(url, { site: "" })}">ทุกไซต์ · all sites</a>`);
+  if (st.since || st.from || st.to) off.push(`<a rel="nofollow" href="${withParams(url, { since: "", from: "", to: "" })}">ทุกช่วง · any date</a>`);
+  if (st.in !== "all") off.push(`<a rel="nofollow" href="${withParams(url, { in: "" })}">ทั้งหน้า · anywhere on the page</a>`);
+  if (st.kind) off.push(`<a rel="nofollow" href="${withParams(url, { kind: "" })}">ทุกประเภท · every type</a>`);
+  if (st.sec) off.push(`<a rel="nofollow" href="${withParams(url, { sec: "" })}">ทุกหมวด · every section</a>`);
   for (const h of st.has) {
     const rest = st.has.filter((x) => x !== h).join(",");
-    off.push(`<a href="${withParams(url, { has: rest })}">${sicon(HAS_LABEL[h][0])} ${HAS_LABEL[h][1]} · ${HAS_LABEL[h][2]} ${sicon("i-x")}</a>`);
+    off.push(`<a rel="nofollow" href="${withParams(url, { has: rest })}">${sicon(HAS_LABEL[h][0])} ${HAS_LABEL[h][1]} · ${HAS_LABEL[h][2]} ${sicon("i-x")}</a>`);
   }
   return off;
 }
@@ -1901,7 +1908,7 @@ function activeNarrowers(url, st) {
 /* One tap that takes every narrower off at once. Offered only beside two or
  * more, since beside one it would just repeat that one's own link. */
 function clearAll(url) {
-  return `<a href="${withParams(url, { site: "", since: "", from: "", to: "", in: "", kind: "", sec: "", has: "" })}">ล้างตัวกรองทั้งหมด · clear all filters</a>`;
+  return `<a rel="nofollow" href="${withParams(url, { site: "", since: "", from: "", to: "", in: "", kind: "", sec: "", has: "" })}">ล้างตัวกรองทั้งหมด · clear all filters</a>`;
 }
 
 function filterBar(url, st, facets, secEn) {
@@ -1916,7 +1923,7 @@ function filterBar(url, st, facets, secEn) {
   const link = (on, text, changes, n) => {
     const tail = n === undefined ? "" : ` <span class="n">(${num(n)})</span>`;
     return on ? `<b class="v">${text}${tail}</b>`
-              : `<span><a href="${withParams(url, changes)}">${text}</a>${tail}</span> `;
+              : `<span><a rel="nofollow" href="${withParams(url, changes)}">${text}</a>${tail}</span> `;
   };
   const hasEvents = facets.has && (facets.has.events > 0);
 
@@ -1952,7 +1959,7 @@ function filterBar(url, st, facets, secEn) {
       const mark = on.has(h) ? `${sicon("i-check", "chk")} ` : "";
       const text = `${mark}${sicon(icon, h === "open" ? "open" : "")} ${th} · ${en}`;
       const tail = ` <span class="n">(${num(n)})</span>`;
-      return `<span${on.has(h) ? ' class="on"' : ""}><a href="${withParams(url, { has: next.join(",") })}">${text}</a>${tail}</span> `;
+      return `<span${on.has(h) ? ' class="on"' : ""}><a rel="nofollow" href="${withParams(url, { has: next.join(",") })}">${text}</a>${tail}</span> `;
     }).filter(Boolean);
     if (items.length) groups.push(`<div class="g"><b class="k">มี · Has</b>${items.join("")}</div>`);
   }
@@ -2176,7 +2183,7 @@ b.textContent="\u0e40\u0e1a\u0e23\u0e32\u0e27\u0e4c\u0e40\u0e0b\u0e2d\u0e23\u0e4
 function pager(url, page, total, n) {
   const last = Math.min(MAX_PAGE, Math.ceil(total / n));
   if (last <= 1) return "";
-  const link = (p, text) => `<a href="${withParams(url, { p })}">${text}</a>`;
+  const link = (p, text) => `<a rel="nofollow" href="${withParams(url, { p })}">${text}</a>`;
   let lo = Math.max(1, page - 4), hi = Math.min(last, lo + 9);
   lo = Math.max(1, hi - 9);
   const parts = [];
@@ -2322,9 +2329,37 @@ export async function fleetSearch(request, env, url, ctx, coreP, now) {
   }
 }
 
+/* ONE ADDRESS FOR ONE QUESTION (2026-12-12). The address is the key of the kept
+ * page, and the search has five paths and takes its parameters in any order, so
+ * one question had many keys and each read the database. The known parameters
+ * that say something other than the default are written out in one order, on
+ * /find; the rest (utm_…, an empty filter, p=1) are dropped. */
+const ADDR = ["q", "adv", "in", "site", "kind", "sec", "has", "since", "from", "to", "sort", "near", "bbox", "n", "p", "fmt", "lucky"];
+const PLAIN = { in: "all", sort: "rank", n: "10", p: "1", adv: "0", lucky: "0", fmt: "html" };
+export function canonical(url) {
+  const u = new URL(url.origin + "/find"), sp = url.searchParams;
+  for (const k of ADDR) {
+    let v = (sp.get(k) || "").trim();
+    if (k === "q" || k === "sec") v = v.replace(/\s+/g, " ");
+    if (k === "site") v = v.toLowerCase();
+    if (k === "has") v = HAS_KEYS.filter((h) => v.split(",").includes(h)).join(",");
+    if (k === "kind" && !KINDS[v]) v = "";
+    if (k === "sort" && !SORTS[v]) v = "";
+    if (k === "since" && !SINCE[v]) v = "";
+    if (k === "in" && IN_COLS[v] === undefined) v = "";
+    if ((k === "from" || k === "to") && !ISO_DAY.test(v)) v = "";
+    if (k === "p") { const n = Math.min(MAX_PAGE, Math.max(1, parseInt(v, 10) || 1)); v = String(n); }
+    if (k === "bbox" && !bboxOf(v)) v = "";
+    if (!v || PLAIN[k] === v) continue;
+    u.searchParams.set(k, v);
+  }
+  return u;
+}
+
 async function answer(request, env, url, ctx, coreP, now) {
   const t0 = Date.now();
   const today = now || new Date();
+  url = canonical(url);
   const sp = url.searchParams;
   const adv = sp.get("adv") === "1";
   const q = clean(sp.get("q") || "").slice(0, MAX_Q);
@@ -2368,7 +2403,15 @@ async function answer(request, env, url, ctx, coreP, now) {
     return html(shell("ค้นหา · Search", head(adv) +
       `<p class="count">ยังไม่พร้อม · the index is not deployed yet.</p>`, "noindex"), 503);
   }
-  const db = env.SEARCH;
+  const db = metered(env.SEARCH);
+  /* the experiment's arm for these words (offer.js), and one log row an answer */
+  const { arm, qh } = q ? await armOf(q, env, expOn(env, today.getTime())) : { arm: "off", qh: "" };
+  const filters = [st.site, st.kind, st.sec, st.from || st.to, st.in !== "all" && st.in].filter(Boolean).length + st.hasAsked.length;
+  const shape = [st.site && "site", st.kind && "kind", st.sec && "sec", (st.from || st.to) && "date", st.in !== "all" && "in",
+                 st.hasAsked.length && "has" + st.hasAsked.length, st.sortAsked && "sort"].filter(Boolean).join("+");
+  const log = (e) => { try { ctx.waitUntil(logEvent(env, request, { kind: fmt === "json" ? "json" : "page", arm, qh, page, filters, shape,
+                                                                    rows: db.rows(), ms: Date.now() - t0, ...e })); } catch { /* none */ } };
+  const offered = arm === "offer" ? offerLink(url.origin, q) : "";
 
   let ran = false;                                   // this request is in the day's count
 
@@ -2400,6 +2443,7 @@ async function answer(request, env, url, ctx, coreP, now) {
     if (hit) {
       const r = new Response(hit.body, hit);
       r.headers.set("x-fleet-cache", "hit");
+      log({ cache: "hit" });
       return r;
     }
   } catch { cache = null; }
@@ -2407,7 +2451,16 @@ async function answer(request, env, url, ctx, coreP, now) {
   /* Not in the cache, so it will read the database: the day's count first. */
   const tDay = Date.now();
   const no = await mayRead(request, env);
-  if (no) return fmt === "json" ? restJson(no, url) : restPage(no, q, st, adv, url, env);
+  if (no) { log({ status: 429, mode: "ceiling" }); return fmt === "json" ? restJson(no, url) : restPage(no, q, st, adv, url, env); }
+  /* What the day's rows allow (searchbudget.js). A map's box and an exact
+   * position are people's; a signed key is a caller we know. */
+  const bud = await budget(env, ctx, Date.now());
+  if (bud.mode === "static") {
+    log({ status: 503, mode: "static" });
+    return fmt === "json" ? restJson({ why: "rest", until: Date.now() + 3600e3 }, url, 503)
+                          : restPage({ why: "rest", until: Date.now() + 3600e3 }, q, st, adv, url, env, 503);
+  }
+  const lean = leanFor(bud, st, page, bud.mode === "tight" && heavy(st, page) && (await accessPass(request, env)) === "valid");
   ran = true;
 
   /* Each step's time goes out as a Server-Timing header, so a slow answer
@@ -2440,7 +2493,7 @@ async function answer(request, env, url, ctx, coreP, now) {
     lap("aux", aux(db)),
     adv ? new Map() : lap("learn", learnedFor(db, qm)),
     adv ? null : lap("answers", answerDocs(env)),
-    adv || boolQ || !qm ? null : lap("meaning", meaningSoon(env, qm, ctx).catch(() => null)),
+    adv || boolQ || !qm || lean || !bud.vec ? null : lap("meaning", meaningSoon(env, qm, ctx).catch(() => null)),
     qaM && (qaM.kind === "fx" || qaM.kind === "tr") ? lap("quick", quickData(qaM, env, ctx).catch(() => null)) : null,
   ]);
   const qaB = quickHtml(qaM, qaD);
@@ -2513,8 +2566,8 @@ async function answer(request, env, url, ctx, coreP, now) {
                  kind: st.kind, sec: st.sec, has: st.has, bbox: st.bbox, today: when.today,
                  open: openIds(ax.scheds, when.minute), learn, pins: adv ? new Map() : pinsFor(q),
                  prefer: adv ? [] : preferOf(intent.heard, { phrase, seg, scheds: ax.scheds, openAt }),
-                 sem: semBoost(meaning) };
-  const wantFacets = !lucky && fmt !== "json";
+                 sem: semBoost(meaning), lean };
+  const wantFacets = !lucky && fmt !== "json" && !lean;
 
   /* What the box understood besides the words, said in one line each. */
   const said = [];
@@ -2567,6 +2620,7 @@ async function answer(request, env, url, ctx, coreP, now) {
       return total > 0;
     } catch (e) {
       fault = String(e && e.message || e);
+      if (overloaded(fault)) trip();
       used = narrow(step.match, opts);
       return true;                                   // stop: asking again will not help
     }
@@ -2714,9 +2768,15 @@ async function answer(request, env, url, ctx, coreP, now) {
         };
       }),
     });
-    return new Response(body, { status: 200, headers: {
-      "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*",
+    log({ cache: "miss", mode: lean ? "lean" : bud.mode, vec: !!mean, urls: fault ? [] : rows.map((r) => r.url), bytes: body.length });
+    const res = new Response(body, { status: 200, headers: {
+      "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", ...(offered ? { link: offered } : {}),
       "cache-control": `public, max-age=60, s-maxage=${CACHE_S}`, "x-fleet-ms": String(ms), "server-timing": timing } });
+    /* kept like the page (2026-12-12): a JSON question asked twice read the database twice */
+    if (cache && ckey && !fault && !(mean && mean.late) && !(qaD && qaD.late)) {
+      try { ctx.waitUntil(cache.put(ckey, res.clone()).catch(() => {})); } catch { /* next asker fills it */ }
+    }
+    return res;
   }
 
   /* The page as built, for the good / not-it line (judgePanel): what a
@@ -2761,8 +2821,10 @@ async function answer(request, env, url, ctx, coreP, now) {
       : `<p class="note">ลองคำอื่น สะกดอีกแบบ หรือตัดคำออก · try another word, another spelling, or fewer words.</p>`;
     body += judgePanel(q, qm, snapOf(), false);
   } else {
-    const shown = total > TOTAL_CAP ? `${num(TOTAL_CAP)}+` : num(total);
+    const cap = lean ? LEAN_CAP : TOTAL_CAP;
+    const shown = total > cap ? `${num(cap)}+` : num(total);
     body += `<p class="count">พบ ${shown} หน้า · ${shown} pages found${total > MAX_PAGE * st.n ? ` · แสดง ${num(MAX_PAGE * st.n)} แรก · first ${num(MAX_PAGE * st.n)} shown` : ""}</p>`;
+    if (offered) body += offerLine(q);
     if (note) body += `<p class="note">${esc(note)}</p>`;
     body += judgePanel(q, qm, snapOf(), rows.length > 0);
     if (st.sort !== "rank" && total > WINDOW) {
@@ -2789,8 +2851,9 @@ async function answer(request, env, url, ctx, coreP, now) {
   /* The words found two pages or fewer: the closest pages by meaning. */
   if (!fault && page === 1) body += rescueHtml(rescueRows(meaning, rows, total), esc);
   const engineDown = fault && faultKind(fault) === "engine";
-  const res = html(shell(`${q} · ค้นหา · Search · มดแดง`, body, "noindex,follow"),
-    engineDown ? 503 : 200, {
+  log({ status: engineDown ? 503 : 200, cache: "miss", mode: lean ? "lean" : bud.mode, vec: !!mean, urls: fault ? [] : rows.map((r) => r.url), bytes: body.length });
+  const res = html(shell(`${q} · ค้นหา · Search · มดแดง`, body, "noindex,follow", offered ? offerHead(q) : ""),
+    engineDown ? 503 : 200, { ...(offered ? { link: offered } : {}),
       "cache-control": engineDown || (mean && mean.late) || (qaD && qaD.late) ? "no-store" : `public, max-age=60, s-maxage=${CACHE_S}`,
       "x-fleet-ms": String(ms), "server-timing": timing,
       "x-fleet-match": encodeURIComponent(used).slice(0, 900).replace(/%[0-9A-F]?$/, ""),

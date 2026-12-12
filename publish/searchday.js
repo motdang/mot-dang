@@ -14,9 +14,12 @@
  *   "rest"              closed until midnight in Bangkok
  *
  * No database, embedding or vector call is made for an "ask" or a "rest".
+ * OFF since 2026-12-12 (search-count's DAY_MAX "0"): the day's rows are what is
+ * counted now (searchbudget.js), and this stays as an emergency brake.
  * Without the SEARCH_DAY binding there is no ceiling. Without the two
  * Turnstile keys an "ask" is a "rest". */
 import { accessPass, mac } from "./crawlpay.js";
+import { budget } from "./searchbudget.js";
 
 const SLOW = 1500;          // ms to wait for the count
 const AGAIN = 300e3;        // a closed day is asked about again after this
@@ -43,6 +46,7 @@ const canAsk = (env) => !!(env.TURNSTILE_SITEKEY && env.TURNSTILE_SECRET && env.
 /** null when the search may run (and it is counted), else { why, until }. */
 export async function mayRead(request, env, now = Date.now()) {
   if (!env || !env.SEARCH_DAY) return null;
+  if (!(await budget(env, null, now)).ceiling) return null;      // DAY_MAX "0": the ceiling is off
   const pass = await passOf(request, env, now);
   const key = (await accessPass(request, env)) === "valid";
   if (SHUT && now < SHUT.again && !key && (SHUT.all || !pass)) return SHUT;
@@ -72,11 +76,12 @@ export const restHeaders = (no, now = Date.now()) => ({
   "retry-after": String(Math.max(60, Math.ceil((no.until - now) / 1000))) });
 
 /** The same answer for a caller that reads JSON (the city map, the translator). */
-export function restJson(no, url) {
+export function restJson(no, url, status = 429) {
   return new Response(JSON.stringify({
     error: no.why === "ask" ? "one check opens the search" : `search is resting until ${clock(no.until)}, Chiang Mai time`,
     check: no.why === "ask" ? `${url.origin}/find?q=${encodeURIComponent(url.searchParams.get("q") || url.searchParams.get("text") || "")}` : undefined,
-    total: 0, results: [] }), { status: 429, headers: {
+    every_record: `${url.origin}/feed/manifest.json`, docs: `${url.origin}/machines.json`,
+    total: 0, results: [] }), { status, headers: {
     "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", ...restHeaders(no) } });
 }
 

@@ -13,7 +13,23 @@ compatibility_date = "2026-07-01"
 workers_dev = false
 
 [vars]
-DAY_MAX = "1000"       # searches a day (Bangkok) that anyone gets
+# THE DAY'S ROWS (src/budget.js; publish/searchbudget.js says what each mode does).
+# 25 billion D1 rows a month are in the plan: 833 million a day.
+ROWS_DAY = "750000000"        # a day (Bangkok)
+ROWS_DAY_FIRST = "400000000"  # a day until ROWS_FROM: USD 0.40 a day, December's free rows are used up
+ROWS_FROM = "2026-12-30T00:00:00Z"
+ROWS_HARD_X = "1.5"           # past ROWS_DAY times this: no database until midnight
+TIGHT_AT = "0.6"              # past this share, searches with piled filters go lean
+VEC_DAY = "5000"              # meaning searches a day (embedding + vector), then words alone
+SEARCH_MODE = "auto"          # EMERGENCY: "lean" or "static" forces it everywhere within a minute
+# THE EXPERIMENT (publish/offer.js). "off" stops it within a minute; it also
+# stops at EXP_UNTIL and when the offered route's counted cost reaches EXP_USD.
+EXP = "off"
+EXP_UNTIL = ""
+EXP_USD = "15"
+# THE CEILING OF SEARCHES (src/count.js), kept for an emergency. 0 = off; a
+# number turns it on: that many searches a day, then PAST.
+DAY_MAX = "0"
 PAST = "check"         # past DAY_MAX: "check" = one Turnstile check, "rest" = closed until midnight
 HARD_MAX = "10000"     # searches a day with the check and with an Anthill key; then closed until midnight
 PASS_MAX = "100"       # searches one check buys
