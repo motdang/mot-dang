@@ -54,7 +54,7 @@ for (let i = 1; i <= 400; i++) arms[(await armOf(`noodle ${i}`, env)).arm].push(
 
 console.log("the day's rows, at the counter");
 {
-  const m = new Map(); const store = { day: () => m.get("day") ?? -1, get: (k) => m.get(k) ?? 0, add: (k, n = 1) => m.set(k, (m.get(k) ?? 0) + n),
+  const m = new Map(); const store = { day: () => m.get("day") ?? -1, get: (k) => m.get(k) ?? 0, add: (k, n = 1) => m.set(k, (m.get(k) ?? 0) + n), set: (k, n) => m.set(k, n),
     reset: (d) => { for (const k of [...m.keys()]) if (!k.startsWith("x:")) m.delete(k); m.set("day", d); } };
   const cfg = { ROWS_DAY: "1000", ROWS_HARD_X: "1.5", TIGHT_AT: "0.6", VEC_DAY: "3", SEARCH_MODE: "auto", EXP: "on", EXP_UNTIL: "2026-12-27T00:00:00Z", EXP_USD: "15", DAY_MAX: "0" };
   const T = Date.parse("2026-12-15T05:00:00Z");

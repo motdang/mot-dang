@@ -21,7 +21,8 @@ export function limits(env, now) {
  * that missed the cache, 60 ms of CPU, a request and a log row. */
 export const expUsd = (rows, calls) => rows * 1e-9 + calls * (60 * 0.02e-6 + 0.3e-6 + 0.25e-6);
 
-/** store: get(k), add(k, n), day(), reset(day) (keeps "x:" keys). */
+/** store: get(k), add(k, n), set(k, n), day(), reset(day) (keeps "x:" keys). The
+ * time of the last overload is stored: this object is put away when idle. */
 const CALM = 120e3;            // the whole search stays lean this long after an overload is heard
 const WARY = 30 * 60e3;        // and "tight" this long: filtered searches lean, plain ones full. Going
                                // straight back to full let the same flood of filter links overload it
@@ -35,10 +36,11 @@ export function spend(store, env, { rows = 0, vec = 0, exp = 0, expCalls = 0, tr
   if (n(vec)) store.add("vec", n(vec));
   if (n(exp)) store.add("x:rows", n(exp));
   if (n(expCalls)) store.add("x:calls", n(expCalls));
-  if (n(trips)) { store.add("trips", n(trips)); store.calm = now + CALM; store.wary = now + WARY; }
+  if (n(trips)) { store.add("trips", n(trips)); store.set("x:trip", now); }
+  const since = now - store.get("x:trip");
   const R = store.get("rows"), V = store.get("vec");
   const usd = expUsd(store.get("x:rows"), store.get("x:calls"));
-  const mode = L.mode !== "auto" ? L.mode : R >= L.hard ? "static" : R >= L.rows ? "lean" : now < (store.calm || 0) ? "lean" : R >= L.tight || now < (store.wary || 0) ? "tight" : "full";
-  return { mode, calm: now < (store.calm || 0), vec: V < L.vec, ceiling: L.ceiling, rows: R, vecs: V, trips: store.get("trips"), limit: L.rows, hard: L.hard,
+  const mode = L.mode !== "auto" ? L.mode : R >= L.hard ? "static" : R >= L.rows ? "lean" : since < CALM ? "lean" : R >= L.tight || since < WARY ? "tight" : "full";
+  return { mode, calm: since < CALM, vec: V < L.vec, ceiling: L.ceiling, rows: R, vecs: V, trips: store.get("trips"), limit: L.rows, hard: L.hard,
            exp: L.expOn && now < L.expUntil && usd < L.expUsd, expUsd: Math.round(usd * 1e4) / 1e4 };
 }

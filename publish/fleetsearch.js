@@ -2721,7 +2721,7 @@ async function answer(request, env, url, ctx, coreP, now) {
       return total > 0;
     } catch (e) {
       fault = String(e && e.message || e);
-      if (overloaded(fault)) trip();
+      if (overloaded(fault)) trip(Date.now(), env, ctx);
       used = narrow(step.match, opts);
       return true;                                   // stop: asking again will not help
     }

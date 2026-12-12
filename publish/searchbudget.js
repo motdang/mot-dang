@@ -20,7 +20,7 @@
  * 30 billion rows a day) that is some 16 million rows, USD 0.016. */
 const LAG = 45e3, STEP = 2e6, SLOW = 800, STALE = 600e3, BREAK_MS = 30e3;
 
-const START = () => ({ s: null, at: 0, rows: 0, vec: 0, exp: 0, expCalls: 0, busy: null, trip: 0, trips: 0 });
+const START = () => ({ s: null, at: 0, rows: 0, vec: 0, exp: 0, expCalls: 0, busy: null, trip: 0, trips: 0, told: 0 });
 let B = START();
 export function forgetBudget() { B = START(); }                          // tests
 
@@ -62,7 +62,11 @@ export const expKnownOff = () => !!(B.s && B.s.exp === false);
 
 /** D1 said it is overloaded: lean answers in this isolate for half a minute, and
  *  everywhere for two once the counter has heard (search-count/src/budget.js). */
-export function trip(now = Date.now()) { B.trip = now; B.trips++; }
+export function trip(now = Date.now(), env = null, ctx = null) {
+  B.trip = now; B.trips++;
+  /* said at once, at most every 5 s: an isolate may not live to another search */
+  if (env && env.SEARCH_DAY && ctx && !B.busy && now - B.told > 5e3) { B.told = now; B.busy = report(env, now); ctx.waitUntil(B.busy); }
+}
 export const overloaded = (msg) => /overloaded|too many (requests|resources)|timed? ?out|queued|reset because/i.test(String(msg));
 
 export function spent({ rows = 0, vec = 0, exp = 0, expCalls = 0 }) {

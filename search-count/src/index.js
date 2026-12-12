@@ -23,6 +23,7 @@ export class SearchDay extends DurableObject {
       day: () => held.get("day") ?? -1,
       get: (k) => held.get(k) ?? 0,
       add: (k, n = 1) => put(k, (held.get(k) ?? 0) + n),
+      set: put,
       /* "x:" keys run for the whole experiment, not the day */
       reset: (day) => {
         sql.exec("DELETE FROM tally WHERE k NOT LIKE 'x:%'");

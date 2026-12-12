@@ -132,7 +132,7 @@ export async function allFind(request, env, url, ctx, coreP, now = Date.now()) {
     return res;
   } catch (e) {
     const msg = String(e && e.message || e);
-    if (overloaded(msg)) trip();
+    if (overloaded(msg)) trip(Date.now(), env, ctx);
     log({ status: 503, rows: db.rows() });
     const bad = /fts5|malformed MATCH|syntax error/i.test(msg);
     return json({ error: bad ? "the expression could not be read" : "the index is busy; the files answer the same words", ...files }, bad ? 400 : 503,
