@@ -769,6 +769,9 @@ def main():
               # MapLibre and then 404 on the tiles. Re-uploading is ~280 MB
               # and nobody would connect the two events.
               "--exclude", "tiles/**",
+              # motdang.net/labs/ has its own repository and publisher
+              # (github.com/motdang/labs, tools/labs.py publish).
+              "--exclude", "labs/**",
               # The picture folders in mot-dang-media (media_layer.py,
               # publish/media_sync.py, worker-media/) when the build left them
               # out of docs/: this sync neither uploads nor deletes them, and
