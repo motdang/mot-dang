@@ -26,6 +26,7 @@ import argparse
 import concurrent.futures as cf
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -54,6 +55,8 @@ CHROME = re.compile(r"\s*·\s*(มดแดง Mot Dang|มดแดง|Mot Dang
 
 
 def token(force_refresh: bool = False) -> str:
+    if os.environ.get("CLOUDFLARE_API_TOKEN"):      # the saved account token (cfenv), which has no end date
+        return os.environ["CLOUDFLARE_API_TOKEN"]
     sys.path.insert(0, str(CRAWLER))
     from crawler import cfauth
     return cfauth.token(force_refresh=force_refresh)
