@@ -1664,7 +1664,8 @@
     "หงส์ดำ",
     "hongdam"
    ]
-  }
+  },
+  {"id": "labs", "href": "https://motdang.net/labs/", "th": "แล็บมดแดง", "en": "Mot Dang Labs", "line_th": "ของประดิษฐ์ของแนน เล่นได้บนมือถือ", "line_en": "NaN's inventions, playable on your phone", "icon": "i-toy", "shipped": "2026-12-12", "group": "daily", "where": "both", "served": "external", "words": ["labs", "lab", "experiments", "inventions", "toys", "games", "apps", "android", "tester", "แล็บ", "ทดลอง", "ของเล่น", "เกม", "แอป"]}
  ],
  "pages": [
   [
