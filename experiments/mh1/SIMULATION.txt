@@ -11,3 +11,6 @@ nobody takes it, 4,000 queries                   -0.4%        0%        0%      
 python3 simulate.py 20  351.17s user 3.53s system 95% cpu 6:10.12 total
 
 [exited with code 0]
+
+PLACEBO ON MEASURED TRAFFIC, 2026-12-12 to 03:45 UTC
+12,291 logged answers, 1,064 queries, nearly all from the browser-string flood. No offer was shown to anyone; the arms were made up afterwards from the query hash. Primary -5.4% (95% -13.4% to 1.8%), adoption 0, result "not shown", as it should be. With about 1,000 queries the interval is some 15 points wide, so a 10% effect needs several thousand queries.

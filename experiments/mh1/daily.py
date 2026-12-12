@@ -41,7 +41,7 @@ def sql(env, q):
 
 
 def fetch(env, day):
-    sel = ", ".join(["timestamp t", "_sample_interval w"] + ["blob%d %s" % (i + 1, "grp" if c == "group" else c) for i, c in enumerate(COLS)] +
+    sel = ", ".join(["timestamp", "_sample_interval w"] + ["blob%d %s" % (i + 1, "grp" if c == "group" else c) for i, c in enumerate(COLS)] +
                     ["double%d %s" % (i + 1, c) for i, c in enumerate(NUMS)])
     out = []
     for h in range(24):
@@ -49,7 +49,7 @@ def fetch(env, day):
         b = a + dt.timedelta(hours=1)
         rows = sql(env, "SELECT %s FROM machine_eye WHERE timestamp >= toDateTime('%s') AND timestamp < toDateTime('%s') LIMIT 1000000" % (sel, a, b))
         for r in rows:
-            r["group"] = r.pop("grp")
+            r["group"], r["t"] = r.pop("grp"), r.pop("timestamp")
             for k in NUMS + ["w"]:
                 r[k] = float(r[k])
         out += rows
