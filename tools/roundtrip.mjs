@@ -19,6 +19,10 @@ import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 
 const ORIGIN = "https://motdang.net";
+/* The search gate (live 2026-12-04) answers headless Chrome and bare fetches with a 402, so
+ * every run since then read as broken. This header is how our own scripts say who they are
+ * (publish/classify.js, "test tool"). */
+const OURS = { "x-nanobot-test": "roundtrip" };
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = 9333;
 const TULOU = { url: `${ORIGIN}/cm/p/tulou-restaurant-405600680.html`, id: "MD-M3ZX4", lat: 18.77473, lng: 98.98249 };
@@ -53,7 +57,8 @@ async function page(b, url) {
   const { targetId } = await b.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await b.send("Target.attachToTarget", { targetId, flatten: true });
   const s = (m, p) => b.send(m, p, sessionId);
-  await s("Page.enable"); await s("Runtime.enable");
+  await s("Page.enable"); await s("Runtime.enable"); await s("Network.enable");
+  await s("Network.setExtraHTTPHeaders", { headers: OURS });
   await s("Page.navigate", { url });
   const ev = async (expr) => {
     const r = await s("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
@@ -83,7 +88,9 @@ const CARD = `(document.querySelector('.mfsheet:not([hidden]) h2') || {}).textCo
 /* ---- the cases ------------------------------------------------------------ */
 const CASES = {
   async find_name() {
-    const d = await (await fetch(`${ORIGIN}/find?q=tulou&fmt=json`)).json();
+    const r = await fetch(`${ORIGIN}/find?q=tulou&fmt=json`, { headers: OURS });
+    if (!r.ok) return `/find answered ${r.status}`;
+    const d = await r.json();
     const top = (d.results || [])[0];
     return top && top.url === TULOU.url ? "" : `/find "tulou" put ${top ? top.url : "nothing"} first`;
   },
