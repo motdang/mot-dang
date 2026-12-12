@@ -51,7 +51,7 @@ def main():
           "the classifier's call from the User-Agent, a claim")
     table("BY NAME", q("blob3 AS agent", "", days, "agent", 25), "agent")
     table("ANSWERED WITH", q("blob6 AS status", "", days, "status", 10), "status",
-          "200 a result page · 402 the search gate's ask · 302 the precepts")
+          "200 a result page · 402 the search gate's ask · 429 past the day's ceiling · 302 the precepts")
     table("PEOPLE, BY DAY", q("toDate(timestamp) AS day", "AND blob2 = 'human'", days, "day", 90), "day")
     table("MACHINES, BY DAY", q("toDate(timestamp) AS day", "AND blob2 != 'human'", days, "day", 90), "day")
     table("NETWORKS, MACHINES", q("blob16 AS network", "AND blob2 != 'human'", days, "network", 15), "network")

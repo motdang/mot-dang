@@ -23,3 +23,24 @@ export async function cachedGet(env, key, ttl = 600, ver = "") {
   }
   return new Response(body);
 }
+
+/* Something worked out from the search database, kept as JSON in the data
+ * centre's cache. `key` carries the index's version, so a reload is a new key.
+ * make() answers null for a value not worth keeping. */
+export async function cachedJson(key, ttl, make) {
+  let cache = null;
+  const req = new Request("https://motdang.net/__d1cache/" + key);
+  try {
+    cache = caches.default;
+    const hit = await cache.match(req);
+    if (hit) return await hit.json();
+  } catch { cache = null; }
+  const v = await make();
+  if (cache && v) {
+    try {
+      await cache.put(req, new Response(JSON.stringify(v), {
+        headers: { "content-type": "application/json", "cache-control": `public, max-age=${ttl}` } }));
+    } catch { /* the answer stands without the copy */ }
+  }
+  return v;
+}

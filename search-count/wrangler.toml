@@ -1,0 +1,30 @@
+# search-count — how many searches motdang.net has run today, one number for
+# every Cloudflare location (src/index.js). The site Worker asks it before a
+# search that reads the database (publish/searchday.js, binding SEARCH_DAY).
+#
+# A Worker of its own, so that the site Worker can be rolled back: Cloudflare
+# does not roll a Worker back across a Durable Object migration. Deploy this
+# one first; the site Worker's binding needs the class to exist.
+#   eval "$(cfenv)"; cd search-count && npx wrangler deploy
+# The numbers below change with a deploy of this Worker alone.
+name = "search-count"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+workers_dev = false
+
+[vars]
+DAY_MAX = "1000"       # searches a day (Bangkok) that anyone gets
+PAST = "check"         # past DAY_MAX: "check" = one Turnstile check, "rest" = closed until midnight
+HARD_MAX = "10000"     # searches a day with the check and with an Anthill key; then closed until midnight
+PASS_MAX = "100"       # searches one check buys
+
+[[durable_objects.bindings]]
+name = "DAY"
+class_name = "SearchDay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SearchDay"]
+
+[observability]
+enabled = true

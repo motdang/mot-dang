@@ -10,6 +10,7 @@
  * calculator source runs on both sides (mdCalc is shipped by toString).
  * Rates: ExchangeRate-API's open endpoint (daily, every currency); the 30-day
  * line: the ECB's reference rates through Frankfurter, for the pairs it has. */
+import { mayRead, restJson } from "./searchday.js";
 
 /* ---------- calculator -------------------------------------------------- */
 
@@ -422,13 +423,14 @@ const TR_SYS = "You are a translator for a Chiang Mai directory. Translate the u
   + "Keep names, numbers and prices. No notes.";
 /* One translation, kept at the edge for a month: the same words in the same
  * direction are asked once. */
-export async function translate(env, text, to, from = "auto") {
+export async function translate(env, text, to, from = "auto", may = null) {
   text = String(text || "").normalize("NFC").trim().slice(0, 1000);
   if (!text || !LANG_BY[to] || (from !== "auto" && !LANG_BY[from])) return null;
   const key = new Request(`https://motdang.net/api/translate?from=${from}&to=${to}&text=${encodeURIComponent(text)}`);
   let cache = null;
   try { cache = caches.default; const hit = await cache.match(key); if (hit) return await hit.json(); } catch { /* no cache here */ }
   if (!env || !env.AI) return null;
+  if (may) { const no = await may(); if (no) return { no }; }
   const head = `Target: ${LANG_BY[to][2]}` + (from !== "auto" ? ` (source: ${LANG_BY[from][2]})` : "");
   const out = await env.AI.run(TR_MODEL, { messages: [{ role: "system", content: TR_SYS },
     { role: "user", content: head + "\n" + text }], max_tokens: 800,
@@ -453,7 +455,7 @@ export async function translate(env, text, to, from = "auto") {
 }
 
 /* GET /api/translate?text=…&to=th[&from=en] — what the box calls as the reader types. */
-export async function translateApi(url, env) {
+export async function translateApi(url, env, request) {
   const sp = url.searchParams, to = sp.get("to") || "", from = sp.get("from") || "auto";
   const text = (sp.get("text") || "").slice(0, 1000);
   const H = { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" };
@@ -461,7 +463,9 @@ export async function translateApi(url, env) {
     return new Response(JSON.stringify({ error: "text and to= (" + LANGS.map((l) => l[0]).join(", ") + ") are needed" }), { status: 400, headers: H });
   }
   let r = null;
-  try { r = await translate(env, text, to, from); } catch { r = null; }
+  /* a translation not kept at the edge counts as one of the day's searches (searchday.js) */
+  try { r = await translate(env, text, to, from, request && (() => mayRead(request, env))); } catch { r = null; }
+  if (r && r.no) return restJson(r.no, url);
   if (!r) return new Response(JSON.stringify({ error: "no translation" }), { status: 502, headers: { ...H, "cache-control": "no-store" } });
   return new Response(JSON.stringify(r), { headers: { ...H, "cache-control": "public, max-age=86400" } });
 }

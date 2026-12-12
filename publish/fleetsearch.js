@@ -23,7 +23,8 @@
 
 import { eventData, calMatch, calHtml, CAL_CSS } from "./calfind.js";
 import { quickMatch, quickData, quickHtml, quickJson, QA_CSS } from "./quickanswer.js";
-import { cachedGet } from "./r2cache.js";
+import { cachedGet, cachedJson } from "./r2cache.js";
+import { mayRead, restJson, restHeaders, clock, PASS_PATH } from "./searchday.js";
 import { norm, loose, edits, slack, INTENT_RULES } from "./searchcore.js";
 import { learnedFor } from "./findlearn.js";
 import { trustedGuess } from "./where.js";
@@ -1343,22 +1344,40 @@ async function commonWords(db, q, seg) {
   return out;
 }
 
+/* Which load of the index this is (load.py's timestamp): one row, so what is
+ * worked out from a whole table can wait in the colo cache under its name. */
+async function indexVersion(db) {
+  const r = await db.prepare("SELECT v FROM meta WHERE k = 'generated'").all();
+  return String(((r.results || [])[0] || {}).v || "");
+}
+const KEEP_INDEX_S = 6 * 3600;
+
 /* The week schedules (keys.sk → minute intervals) and the English beside each
- * section name, read once per isolate and kept as long as the counts are. */
+ * section name, read once per isolate and kept as long as the counts are. A
+ * fresh isolate reads them from the colo cache: 884 rows a time came to 29
+ * million on 11 Dec 2026. */
 let AUX = null, AUX_AT = 0;
 async function aux(db) {
   if (AUX && Date.now() - AUX_AT < CACHE_S * 1000) return AUX;
   const out = { scheds: new Map(), secEn: {} };
-  try {
+  const read = async () => {
     /* sec_en travels in ordered ~45 KB pieces (sec_en:000, :001, …) because
      * the whole map is past D1's per-statement limit; joined back here. */
     const [s, m] = await db.batch([db.prepare("SELECT k, iv FROM scheds"),
                                    db.prepare("SELECT v FROM meta WHERE k LIKE 'sec_en:%' ORDER BY k")]);
-    for (const r of s.results || []) {
-      try { out.scheds.set(Number(r.k), JSON.parse(r.iv)); } catch { /* one bad row is one lamp */ }
+    return { s: (s.results || []).map((r) => [Number(r.k), r.iv]), m: (m.results || []).map((r) => r.v).join("") };
+  };
+  const whole = (v) => { try { return !!(v.s.length && v.m && JSON.parse(v.m)); } catch { return false; } };
+  try {
+    let fresh = null;
+    /* A copy taken while a load is under way is used and not kept. */
+    const keep = async () => { fresh = await read(); return whole(fresh) ? fresh : null; };
+    const ver = await indexVersion(db);
+    const got = (ver && await cachedJson(`aux/${encodeURIComponent(ver)}`, KEEP_INDEX_S, keep)) || fresh || await read();
+    for (const [k, iv] of got.s) {
+      try { out.scheds.set(k, JSON.parse(iv)); } catch { /* one bad row is one lamp */ }
     }
-    const blob = (m.results || []).map((r) => r.v).join("");
-    if (blob) { try { out.secEn = JSON.parse(blob); } catch { /* a torn map is no English, not a crash */ } }
+    if (got.m) { try { out.secEn = JSON.parse(got.m); } catch { /* a torn map is no English, not a crash */ } }
   } catch { /* an index loaded before these tables existed: no lamps, no English */ }
   AUX = out; AUX_AT = Date.now();
   return AUX;
@@ -1371,16 +1390,17 @@ export function openIds(scheds, minute) {
 }
 
 let COUNTS = null, COUNTS_AT = 0;
+const countsHeld = () => COUNTS && Date.now() - COUNTS_AT < CACHE_S * 1000;
 async function counts(db) {
   if (COUNTS && Date.now() - COUNTS_AT < CACHE_S * 1000) return COUNTS;
-  const [sites, meta] = await db.batch([
-    db.prepare("SELECT site, host, count(*) AS n FROM keys GROUP BY site, host ORDER BY n DESC"),
-    db.prepare("SELECT k, v FROM meta"),
-  ]);
-  const m = {};
-  for (const r of meta.results || []) m[r.k] = r.v;
-  COUNTS = { sites: sites.results || [], meta: m,
-             total: (sites.results || []).reduce((a, r) => a + Number(r.n), 0) };
+  /* This reads every page's row (248,000), so it waits in the colo cache too. */
+  const ver = await indexVersion(db);
+  const read = async () => {
+    const r = await db.prepare("SELECT site, host, count(*) AS n FROM keys GROUP BY site, host ORDER BY n DESC").all();
+    return (r.results || []).length ? r.results : null;
+  };
+  const sites = (ver ? await cachedJson(`counts/${encodeURIComponent(ver)}`, KEEP_INDEX_S, read) : await read()) || [];
+  COUNTS = { sites, meta: { generated: ver }, total: sites.reduce((a, r) => a + Number(r.n), 0) };
   COUNTS_AT = Date.now();
   return COUNTS;
 }
@@ -1805,6 +1825,26 @@ function sitesList(c) {
   }).join("");
   const when = c.meta.generated ? dmy(c.meta.generated) : "";
   return `<p class="count">${num(c.total)} หน้า จาก ${c.sites.length} ไซต์ · ${num(c.total)} pages from ${c.sites.length} sites${when ? ` · ${when}` : ""}</p><div class="sites">${rows}</div>`;
+}
+
+/* Past the day's ceiling (searchday.js): a check that opens the search, or the
+ * hour it opens again. Both carry the ways round the site that read no
+ * database: the place filters run in the reader's own browser. */
+const BROWSE = [["/advanced.html", "กรองสถานที่ · place filters"], ["/cm/", "เชียงใหม่ · Chiang Mai"], ["/cr/", "เชียงราย · Chiang Rai"],
+                ["/map.html", "แผนที่ · the map"], ["/calendar.html", "ปฏิทิน · what is on"], ["/sites/", "ทุกเว็บ · every site"]];
+function restPage(no, q, st, adv, url, env) {
+  const ask = no.why === "ask";
+  const said = ask
+    ? `<p class="count">เช็กหนึ่งครั้งแล้วค้นต่อ · One check, then your search</p>
+<form id="sd" method="post" action="${PASS_PATH}"><input type="hidden" name="back" value="${esc(url.pathname + url.search)}">
+<div class="cf-turnstile" data-sitekey="${esc(env.TURNSTILE_SITEKEY)}" data-action="search" data-callback="sdGo"></div>
+<noscript><p class="note">ต้องเปิด JavaScript · The check needs JavaScript</p></noscript></form>
+<script>function sdGo(){document.getElementById("sd").submit()}</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
+    : `<p class="count">การค้นหาพักถึง ${clock(no.until)} น. · Search is resting until ${clock(no.until)}, Chiang Mai time</p>`;
+  const links = `<p class="note">${BROWSE.map(([h, l]) => `<a href="${h}">${l}</a>`).join("<br>")}</p>`;
+  return html(shell("ค้นหา · Search · มดแดง", head(adv) + (adv ? booleanForm(q, st, null) : simpleForm(q, st)) + said + links,
+                    "noindex,follow"), 429, restHeaders(no));
 }
 
 /* Every link on a results page carries the whole state, so a filter never
@@ -2330,11 +2370,13 @@ async function answer(request, env, url, ctx, coreP, now) {
   }
   const db = env.SEARCH;
 
+  let ran = false;                                   // this request is in the day's count
+
   /* The front: the box and every site, counted. A query of nothing but signs
    * ("  -  *  title:) gets the same page with a line saying why. */
   const front = async (said) => {
     let c = null;
-    try { c = await counts(db); } catch { /* the front still opens */ }
+    try { if (countsHeld() || ran || !(await mayRead(request, env))) c = await counts(db); } catch { /* the front still opens */ }
     const body = head(adv) + (adv ? booleanForm(q, st, c) : simpleForm(q, st)) +
                  (said || "") + sitesList(c);
     return html(shell(adv ? "ตรรกะ · Boolean search · มดแดง" : "ค้นหา · Search · มดแดง", body, q ? "noindex,follow" : "index,follow",
@@ -2362,9 +2404,15 @@ async function answer(request, env, url, ctx, coreP, now) {
     }
   } catch { cache = null; }
 
+  /* Not in the cache, so it will read the database: the day's count first. */
+  const tDay = Date.now();
+  const no = await mayRead(request, env);
+  if (no) return fmt === "json" ? restJson(no, url) : restPage(no, q, st, adv, url, env);
+  ran = true;
+
   /* Each step's time goes out as a Server-Timing header, so a slow answer
    * says where it was slow. */
-  const T = {};
+  const T = env.SEARCH_DAY ? { day: Date.now() - tDay } : {};
   const lap = async (k, p) => {
     const s = Date.now();
     try { return await p; } finally { T[k] = (T[k] || 0) + Date.now() - s; }
