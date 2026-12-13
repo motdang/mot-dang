@@ -26,6 +26,7 @@ import { quickMatch, quickData, quickHtml, quickJson, QA_CSS } from "./quickansw
 import { cachedGet, cachedJson } from "./r2cache.js";
 import { mayRead, restJson, restHeaders, clock, PASS_PATH } from "./searchday.js";
 import { budget, metered, leanFor, heavy, overloaded, trip } from "./searchbudget.js";
+import { fromShare, ticketOf, doorScript } from "./readers.js";
 import { EXP_ID, armOf, expOn, offerHead, offerLine, offerLink, logEvent } from "./offer.js";
 import { accessPass } from "./crawlpay.js";
 import { norm, loose, edits, slack, INTENT_RULES } from "./searchcore.js";
@@ -1947,7 +1948,7 @@ function restPage(no, q, st, adv, url, env, status = 429) {
 <noscript><p class="note">ต้องเปิด JavaScript · The check needs JavaScript</p></noscript></form>
 <script>function sdGo(){document.getElementById("sd").submit()}</script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
-    : `<p class="count">การค้นหาพักถึง ${clock(no.until)} น. · Search is resting until ${clock(no.until)}, Chiang Mai time</p>`;
+    : `<p class="count" id="rd">การค้นหาพักถึง ${clock(no.until)} น. · Search is resting until ${clock(no.until)}, Chiang Mai time</p>${no.ticket ? doorScript(no.ticket) : ""}`;
   const links = `<p class="note">${BROWSE.map(([h, l]) => `<a href="${h}">${l}</a>`).join("<br>")}</p>`;
   return html(shell("ค้นหา · Search · มดแดง", head(adv) + (adv ? booleanForm(q, st, null) : simpleForm(q, st)) + said + links,
                     "noindex,follow"), status, restHeaders(no));
@@ -2422,9 +2423,11 @@ export async function fleetSearch(request, env, url, ctx, coreP, now) {
     return await answer(request, env, url, ctx, coreP, now);
   } catch (e) {
     const fault = String(e && e.message || e);
+    /* said in the log and in a header: on 13 Dec 2026 some 210,000 of these went out unnamed */
+    console.error("find", fault.slice(0, 200), String(e && e.stack || "").split("\n")[1] || "");
     return html(shell("ค้นหา · Search · มดแดง", head(false) + simpleForm(clean(url.searchParams.get("q") || "").slice(0, MAX_Q), { has: [], in: "all", n: 10 }) +
       faultHtml(fault.startsWith("D1_") ? fault : "engine: " + fault), "noindex,follow"), 503,
-      { "cache-control": "no-store", "retry-after": "60" });
+      { "cache-control": "no-store", "retry-after": "60", "x-fleet-fault": encodeURIComponent(fault.slice(0, 120)) });
   }
 }
 
@@ -2554,11 +2557,16 @@ async function answer(request, env, url, ctx, coreP, now) {
   if (no) { log({ status: 429, mode: "ceiling" }); return fmt === "json" ? restJson(no, url) : restPage(no, q, st, adv, url, env); }
   /* What the day's rows allow (searchbudget.js). A map's box and an exact
    * position are people's; a signed key is a caller we know. */
-  const bud = await budget(env, ctx, Date.now());
+  let bud = await budget(env, ctx, Date.now());
   if (bud.mode === "static") {
-    log({ status: 503, mode: "static" });
-    return fmt === "json" ? restJson({ why: "rest", until: Date.now() + 3600e3 }, url, 503)
-                          : restPage({ why: "rest", until: Date.now() + 3600e3 }, q, st, adv, url, env, 503);
+    /* the last part of the day's rows is for readers (readers.js) */
+    const may = await fromShare(request, env, bud);
+    if (may !== "go") {
+      log({ status: 503, mode: "static" });
+      const rest = { why: "rest", until: bud.until || Date.now() + 3600e3, ticket: may === "door" ? await ticketOf(env.ACCESS_SECRET) : "" };
+      return fmt === "json" ? restJson(rest, url, 503) : restPage(rest, q, st, adv, url, env, 503);
+    }
+    bud = { ...bud, mode: bud.calm || bud.tripped ? "lean" : "tight", share: true };
   }
   const lean = leanFor(bud, st, page, bud.mode === "tight" && heavy(st, page) && (await accessPass(request, env)) === "valid");
   ran = true;
@@ -2876,7 +2884,7 @@ async function answer(request, env, url, ctx, coreP, now) {
         };
       }),
     });
-    log({ cache: "miss", mode: lean ? "lean" : bud.mode, vec: !!mean, urls: fault ? [] : rows.map((r) => r.url), bytes: body.length });
+    log({ cache: "miss", mode: bud.share ? "reader" : lean ? "lean" : bud.mode, vec: !!mean, urls: fault ? [] : rows.map((r) => r.url), bytes: body.length });
     const res = new Response(body, { status: 200, headers: {
       "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", ...(offered ? { link: offered } : {}),
       "cache-control": `public, max-age=60, s-maxage=${CACHE_S}`, "x-fleet-ms": String(ms), "server-timing": timing } });
@@ -2962,7 +2970,7 @@ async function answer(request, env, url, ctx, coreP, now) {
   if (!fault && page === 1) body += rescueHtml(rescueRows(meaning, rows, total), esc);
   const engineDown = fault && faultKind(fault) === "engine" && !instead.length;
   const keepNot = !!instead.length;
-  log({ status: engineDown ? 503 : 200, cache: "miss", mode: instead.length ? "meaning" : lean ? "lean" : bud.mode, vec: !!mean || !!instead.length,
+  log({ status: engineDown ? 503 : 200, cache: "miss", mode: bud.share ? "reader" : instead.length ? "meaning" : lean ? "lean" : bud.mode, vec: !!mean || !!instead.length,
         urls: instead.length ? instead.map((h) => h.url) : fault ? [] : rows.map((r) => r.url), bytes: body.length });
   const res = html(shell(`${q} · ค้นหา · Search · มดแดง`, body, "noindex,follow", offered ? offerHead(q) : ""),
     engineDown ? 503 : 200, { ...(offered ? { link: offered } : {}),

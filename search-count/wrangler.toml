@@ -19,6 +19,12 @@ ROWS_DAY = "750000000"        # a day (Bangkok)
 ROWS_DAY_FIRST = "400000000"  # a day until ROWS_FROM: USD 0.40 a day, December's free rows are used up
 ROWS_FROM = "2026-12-30T00:00:00Z"
 ROWS_HARD_X = "1.5"           # past ROWS_DAY times this: no database until midnight
+# THE READERS' SHARE (publish/readers.js): the last part of that hard limit, for
+# browsers whose page script runs. Off before READ_FROM (the experiment mh1 ends
+# then) and off at READ_SHARE "0". It is inside the limit, not on top of it.
+READ_SHARE = "0.1"
+READ_FROM = "2026-12-27T00:00:00Z"
+READ_MAX = "60"               # searches a day from the share, each reader
 TIGHT_AT = "0.6"              # past this share, searches with piled filters go lean
 VEC_DAY = "5000"              # meaning searches a day (embedding + vector), then words alone
 SEARCH_MODE = "auto"          # EMERGENCY: "lean" or "static" forces it everywhere within a minute
