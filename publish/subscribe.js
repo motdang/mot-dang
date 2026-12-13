@@ -75,6 +75,27 @@ export function clampSource(s) {
   return String(s || "subscribe").replace(/[^\w./:-]/g, "").slice(0, 80) || "subscribe";
 }
 
+/* ------------------------------------------------------------ person or script */
+/* From 9 December 2026 a script opened this page and posted strangers' addresses
+ * into the form, about 200 a day, and each got a confirmation mail from us. It
+ * never touches the page, so the form carries a signed stamp that the page's own
+ * script copies across at the first touch, click or key. A post without that copy
+ * gets one more button (stepTwo) before any mail goes; a reader whose browser runs
+ * no scripts signs up that way too. The stamp is signed with a hash of RESEND_KEY,
+ * so there is no second secret to look after. */
+export async function stamp(env, what, now = Date.now()) {
+  const enc = new TextEncoder(), hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+  const key = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", enc.encode("subscribe-form|" + ((env && env[RESEND_KEY_VAR]) || ""))),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return now + "." + hex(await crypto.subtle.sign("HMAC", key, enc.encode(now + "|" + what))).slice(0, 32);
+}
+export async function stampOk(env, what, s, now = Date.now()) {
+  const m = /^(\d{13})\.[a-f0-9]{32}$/.exec(String(s || ""));
+  if (!m) return false;
+  const age = now - Number(m[1]);
+  return age >= 1000 && age < 864e5 && s === await stamp(env, what, Number(m[1]));
+}
+
 /* ------------------------------------------------------------ the storage */
 
 /* A PENDING row, or a refreshed token on one that is still pending. A row that
@@ -239,7 +260,8 @@ export function signupBlock(opts) {
   const o = opts || {};
   const source = clampSource(o.source || "subscribe");
   const lang = LANGS.has(o.lang) ? o.lang : "both";
-  return `<form class="md-sub" action="/subscribe" method="post">
+  return `<form class="md-sub" action="/subscribe" method="post">${o.stamp ? `
+<input type="hidden" name="f" value="${esc(o.stamp)}"><input type="hidden" name="m" value="">` : ""}
 <input type="hidden" name="source" value="${esc(source)}">
 <input type="hidden" name="lang" value="${esc(lang)}">
 <label>อีเมล · Email
@@ -247,14 +269,28 @@ export function signupBlock(opts) {
 <label class="consent"><input type="checkbox" name="consent" value="yes" required>
 <span>${esc(CONSENT.th)}<br>${esc(CONSENT.en)}</span></label>
 <button type="submit">สมัคร · Subscribe</button>
-</form>`;
+</form>${o.stamp ? `
+<script>(function(){var f=document.querySelector("form.md-sub");function go(){f.m.value=f.f.value}["pointerdown","touchstart","keydown","input","click"].forEach(function(e){f.addEventListener(e,go)})})()</script>` : ""}`;
 }
 
-function subscribePage(url) {
+/* The extra button. Nothing is stored and nothing is sent until it is pressed. */
+async function stepTwo(env, { email, lang, source }) {
+  return html(200, shell("อีกขั้นเดียว · One more step · มดแดง", `<h1>อีกขั้นเดียว · One more step</h1>
+<p class="sub">กดปุ่มนี้เพื่อส่งลิงก์ยืนยันไปที่ <b>${esc(email)}</b><br>Press the button to send the confirmation link to <b>${esc(email)}</b></p>
+<form class="md-sub" action="/subscribe" method="post">
+<input type="hidden" name="email" value="${esc(email)}"><input type="hidden" name="consent" value="yes">
+<input type="hidden" name="source" value="${esc(source)}"><input type="hidden" name="lang" value="${esc(lang)}">
+<input type="hidden" name="go" value="${esc(await stamp(env, "go|" + email))}">
+<button type="submit">ส่งลิงก์ยืนยัน · Send the link</button>
+</form>
+<p class="note"><a href="/subscribe">← แก้อีเมล · change the address</a></p>`, "noindex"));
+}
+
+async function subscribePage(url, env) {
   const source = clampSource(url.searchParams.get("src") || "subscribe");
   const body = `<h1>รับข่าวมดแดง · Mot Dang by email</h1>
 <p class="sub">${esc(INTRO.th)} · ${esc(INTRO.en)}</p>
-${signupBlock({ source })}
+${signupBlock({ source, stamp: await stamp(env, "form") })}
 <p class="note">ยืนยันสองชั้น — จะมีอีเมลขอให้กดยืนยันก่อนถึงจะเข้ารายชื่อ · Double opt-in: we email you a link to confirm before you are on the list.</p>`;
   return html(200, shell("รับข่าว · Subscribe · มดแดง", body, "index,follow"));
 }
@@ -328,6 +364,9 @@ export async function handleSubscribe(request, env, url) {
    * that never set it, does not get onto the list. No box, no row. */
   if (!consent) return resultPage("no-consent", 400);
 
+  const touched = form.get("m") && form.get("m") === form.get("f") && await stampOk(env, "form", form.get("f"));
+  if (!touched && !await stampOk(env, "go|" + email, form.get("go"))) return stepTwo(env, { email, lang, source });
+
   const token = newToken();
   const now = new Date().toISOString();
   let status;
@@ -344,6 +383,13 @@ export async function handleSubscribe(request, env, url) {
 export async function handleConfirm(request, env, url) {
   if (!env.SUBSCRIBERS) return resultPage("not-ready", 503);
   const token = url.searchParams.get("token");
+  /* Mail scanners open every link they carry, which confirmed addresses nobody
+   * had confirmed. Opening the link shows a button; pressing it confirms. */
+  if (request.method !== "POST") {
+    if (!/^[a-f0-9]{8,64}$/.test(String(token || ""))) return resultPage("confirm-bad", 400);
+    return html(200, shell("ยืนยันการสมัคร · Confirm · มดแดง", `<h1>ยืนยันการสมัคร · Confirm your subscription</h1>
+<form class="md-sub" action="/subscribe/confirm?token=${esc(token)}" method="post"><button type="submit">ยืนยัน · Confirm</button></form>`, "noindex"));
+  }
   let res;
   try { res = await confirmToken(env.SUBSCRIBERS, token, new Date().toISOString()); }
   catch (e) { console.error("[mailing-list] confirm failed", e); return resultPage("error", 500); }
@@ -358,12 +404,12 @@ export async function subscribe(request, env, url) {
   const p = url.pathname;
   if (p === "/subscribe" || p === "/subscribe/") {
     if (request.method === "POST") return handleSubscribe(request, env, url);
-    if (request.method === "GET" || request.method === "HEAD") return subscribePage(url);
+    if (request.method === "GET" || request.method === "HEAD") return subscribePage(url, env);
     return new Response("Method not allowed", { status: 405, headers: { allow: "GET, POST, HEAD", ...CORS } });
   }
   if (p === "/subscribe/confirm") {
-    if (request.method === "GET" || request.method === "HEAD") return handleConfirm(request, env, url);
-    return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD", ...CORS } });
+    if (["GET", "HEAD", "POST"].includes(request.method)) return handleConfirm(request, env, url);
+    return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD, POST", ...CORS } });
   }
   return new Response("Not found", { status: 404, headers: CORS });
 }
