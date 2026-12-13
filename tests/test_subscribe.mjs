@@ -68,6 +68,8 @@ class Stmt {
 }
 
 const nowIso = () => new Date().toISOString();
+/* What a browser sends once somebody has touched the form. */
+const touched = async (env, age = 5000) => { const f = await S.stamp(env, "form", Date.now() - age); return { f, m: f }; };
 const formPost = (fields) => new Request("https://motdang.net/subscribe", {
   method: "POST",
   headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -188,15 +190,52 @@ await t("the composed mail carries the confirm link and is base64 text", () => {
   must(Buffer.from(body, "base64").toString("utf8").includes("subscribe/confirm?token=TOK"), "the confirm link is not in the body");
 });
 
-await t("POST /subscribe with consent stores a pending row; gate off → 'saved'", async () => {
+await t("POST /subscribe from a touched form stores a pending row; gate off → 'saved'", async () => {
   const env = { SUBSCRIBERS: new FakeD1(), MAILING_LIST_LIVE: "false" };
-  const res = await S.handleSubscribe(formPost({ email: "new@example.com", consent: "yes", source: "test" }),
+  const res = await S.handleSubscribe(formPost({ email: "new@example.com", consent: "yes", source: "test", ...await touched(env) }),
     env, new URL("https://motdang.net/subscribe"));
   eq(res.status, 200, "subscribe did not accept a valid sign-up");
   const html = await res.text();
   must(html.includes("Request saved"), "the gated-off page should say the request is saved");
   const row = env.SUBSCRIBERS.rows.get("new@example.com");
   must(row && row.status === "pending", "no pending row was written");
+});
+
+await t("a post that never touched the page stores nothing and mails nobody", async () => {
+  const realFetch = globalThis.fetch; let calls = 0;
+  globalThis.fetch = async () => { calls++; return { ok: true, json: async () => ({ id: "x" }) }; };
+  try {
+    const env = { SUBSCRIBERS: new FakeD1(), MAILING_LIST_LIVE: "true", RESEND_KEY: "re_test" };
+    const f = await S.stamp(env, "form", Date.now() - 5000);
+    const other = await S.stamp({ RESEND_KEY: "somebody else" }, "form", Date.now() - 5000);
+    const old = await S.stamp(env, "form", Date.now() - 2 * 864e5), fresh = await S.stamp(env, "form");
+    for (const [why, x] of Object.entries({ "no stamp": {}, "the script's post: stamp there, copy empty": { f, m: "" }, "a forged stamp": { f: other, m: other },
+      "two days old": { f: old, m: old }, "posted the same instant": { f: fresh, m: fresh }, "a form stamp used as the button": { go: f } })) {
+      const res = await S.handleSubscribe(formPost({ email: "stranger@example.com", consent: "yes", ...x }), env, new URL("https://motdang.net/subscribe"));
+      eq(res.status, 200, why); must((await res.text()).includes('name="go"'), why + ": the extra button is missing");
+    }
+    eq(env.SUBSCRIBERS.rows.size, 0, "a row was written"); eq(calls, 0, "a mail was sent");
+  } finally { globalThis.fetch = realFetch; }
+});
+
+await t("a reader with no scripts presses the extra button and signs up; the button works for that address alone", async () => {
+  const realFetch = globalThis.fetch; let calls = 0;
+  globalThis.fetch = async () => { calls++; return { ok: true, json: async () => ({ id: "x" }) }; };
+  try {
+    const env = { SUBSCRIBERS: new FakeD1(), MAILING_LIST_LIVE: "true", RESEND_KEY: "re_test" };
+    const go = await S.stamp(env, "go|plain@example.com", Date.now() - 3000), url = new URL("https://motdang.net/subscribe");
+    await S.handleSubscribe(formPost({ email: "other@example.com", consent: "yes", go }), env, url);
+    eq(calls, 0, "one address's button mailed another");
+    const res = await S.handleSubscribe(formPost({ email: "plain@example.com", consent: "yes", go }), env, url);
+    must((await res.text()).includes("Almost there"), "the button did not sign the reader up"); eq(calls, 1);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+await t("the page's form carries the stamp and copies it on a touch", async () => {
+  const res = await S.subscribe(new Request("https://motdang.net/subscribe"), { RESEND_KEY: "re_test" }, new URL("https://motdang.net/subscribe"));
+  const html = await res.text(), f = /name="f" value="([^"]+)"/.exec(html);
+  must(f && await S.stampOk({ RESEND_KEY: "re_test" }, "form", f[1], Date.now() + 3000), "no working stamp in the form");
+  must(/name="m" value=""/.test(html) && html.includes("pointerdown"), "nothing copies the stamp");
 });
 
 await t("POST /subscribe with the box unticked is refused — no row", async () => {
@@ -216,13 +255,15 @@ await t("POST /subscribe with a bad email is refused", async () => {
   eq(env.SUBSCRIBERS.rows.size, 0);
 });
 
-await t("GET /subscribe/confirm?token=… confirms the pending row", async () => {
+await t("opening the confirm link shows a button; pressing it confirms the row", async () => {
   const env = { SUBSCRIBERS: new FakeD1(), MAILING_LIST_LIVE: "false" };
-  await S.handleSubscribe(formPost({ email: "flow@example.com", consent: "yes" }),
+  await S.handleSubscribe(formPost({ email: "flow@example.com", consent: "yes", ...await touched(env) }),
     env, new URL("https://motdang.net/subscribe"));
-  const token = env.SUBSCRIBERS.rows.get("flow@example.com").token;
-  const res = await S.handleConfirm(new Request("https://motdang.net/subscribe/confirm?token=" + token),
-    env, new URL("https://motdang.net/subscribe/confirm?token=" + token));
+  const token = env.SUBSCRIBERS.rows.get("flow@example.com").token, at = "https://motdang.net/subscribe/confirm?token=" + token;
+  const open = await S.subscribe(new Request(at), env, new URL(at));
+  eq(open.status, 200); must((await open.text()).includes('method="post"'), "no confirm button");
+  eq(env.SUBSCRIBERS.rows.get("flow@example.com").status, "pending", "opening the link confirmed it, as a mail scanner would");
+  const res = await S.subscribe(new Request(at, { method: "POST" }), env, new URL(at));
   eq(res.status, 200);
   must((await res.text()).includes("Confirmed"), "the confirm page did not confirm");
   eq(env.SUBSCRIBERS.rows.get("flow@example.com").status, "confirmed");
