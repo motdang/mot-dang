@@ -44,6 +44,7 @@
  * query semantics live in api.js so they can be tested without deploying.
  */
 
+import { markOurs } from "./mark.js";
 import { SCHEMA_VERSION, queryPlaces, findPlace, slugCandidates, minuteOfWeek,
          present, liftProvince, norm, parseQuery, rowMatches,
          gridEligible, queryPlacesGrid, cmpPlaceName, cmpPlaceDefault,
@@ -1261,6 +1262,9 @@ async function serve(request, env, ctx) {
    * there would fail the fetch after the licence said yes. */
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers: CORS });
+
+  /* The link that marks a browser as ours (mark.js, Nan 2026-12-15). */
+  { const mark = markOurs(request, env, url); if (mark) return mark; }
 
   /* Voight-Kampff data (vk-data/, Nan 2026-11-26): the daily request-log files sit
    * in their own bucket, which this site's deploy does not mirror. */
