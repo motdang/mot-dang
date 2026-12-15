@@ -4,7 +4,7 @@
  * worker-media/ (the four picture folders) both import this file, so a picture
  * is classified, redirected, asked for payment and counted exactly as a page is.
  * Moved here from worker.js on 2026-10-13 with no change to what it does. */
-import { classify, hostedNetwork } from "./classify.js";
+import { classify, loggedAs } from "./classify.js";
 import { shareLand } from "./sharesense.js";
 import { crawlAsk, crawlListen, workAsk, workOn } from "./crawlpay.js";
 
@@ -66,11 +66,13 @@ export function record(request, response, env, ms) {
   if (url.pathname === "/api/map" || url.pathname === "/api/share" || url.pathname.startsWith("/api/find") || url.pathname.startsWith("/api/live")) return;
   let { category, agent } = classify(request.headers.get("user-agent") || "",
     { asn: request.cf?.asn, headers: request.headers });
-  /* a browser on a hosting or proxy network is logged as a machine (2026-12-15);
-   * the 402 and mh1 still go by classify() alone, see hostedNetwork() */
+  /* a browser-named request with a machine's tell is logged as a machine
+   * (2026-12-15); the 402 and mh1 still go by classify() alone, see loggedAs() */
   if (category === "human") {
-    const net = hostedNetwork(request.cf?.asn, request.cf?.asOrganization);
-    if (net) { category = "other"; agent = `data centre · ${net}`; }
+    const as = loggedAs(request.headers.get("user-agent") || "", agent, {
+      asn: request.cf?.asn, org: request.cf?.asOrganization, protocol: request.cf?.httpProtocol,
+      referer: request.headers.get("referer"), path: url.pathname, country: request.cf?.country, host: url.host });
+    if (as) ({ category, agent } = as);
   }
 
   let refHost = "";

@@ -1,5 +1,5 @@
 /** Real User-Agent strings, checked against what we claim about them. */
-import { classify, hostedNetwork } from '../publish/classify.js';
+import { classify, hostedNetwork, loggedAs } from '../publish/classify.js';
 
 const CHROME_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36';
 const REAL_CHROME = { 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'document' };
@@ -129,7 +129,34 @@ for (const [asn, org, want] of HOSTED) {
 }
 { const got = classify(CHROME_WIN, { asn: 394814, headers: new Headers(REAL_CHROME) });
   if (got.category === 'human') pass++; else fails.push({ ua: 'classify on AS394814 stays as it was', want: 'human', got: got.category }); }
-const total = CASES.length + HOSTED.length + 1;
+
+// --- loggedAs(): the log's tells (added 2026-12-15) --------------------------
+const IOS_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1';
+const SEEN = { asn: 23969, org: 'TOT Public Company Limited Bangkok', protocol: 'HTTP/2', referer: 'https://motdang.net/', path: '/style.css', country: 'TH', host: 'motdang.net' };
+const TOLD = [
+  ['a reader',                  CHROME_WIN, 'Chrome', SEEN, null],
+  ['a reader opening a page',   CHROME_WIN, 'Chrome', { ...SEEN, referer: null, path: '/toilets.html' }, null],
+  ['map data from the worker',  CHROME_WIN, 'Chrome', { ...SEEN, referer: null, path: '/api/v1/places' }, null],
+  ['map json from the worker',  CHROME_WIN, 'Chrome', { ...SEEN, referer: null, path: '/data/answers-health.json' }, null],
+  ['service worker update',     CHROME_WIN, 'Chrome', { ...SEEN, referer: null, path: '/sw.js' }, null],
+  ['a Thai search',             CHROME_WIN, 'Chrome', { ...SEEN, path: '/find' }, null],
+  ['search on hongdam abroad',  CHROME_WIN, 'Chrome', { ...SEEN, path: '/find', country: 'US', host: 'hongdam.net' }, null],
+  ['Firefox over HTTP/1.1',     'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', 'Firefox', { ...SEEN, protocol: 'HTTP/1.1' }, null],
+  ['Chrome on iPhone, HTTP/1.1', IOS_CHROME, 'Chrome', { ...SEEN, protocol: 'HTTP/1.1' }, null],
+  ['hosting network',           CHROME_WIN, 'Chrome', { ...SEEN, asn: 394814, org: 'FOP Loginov' }, 'data centre · FOP Loginov'],
+  ['Chrome over HTTP/1.1',      CHROME_WIN, 'Chrome', { ...SEEN, protocol: 'HTTP/1.1' }, 'browser name over HTTP/1.1'],
+  ['script without its page',   CHROME_WIN, 'Chrome', { ...SEEN, referer: null, path: '/front/findpeek.js' }, 'browser name, page file without the page'],
+  ['font without its page',     CHROME_WIN, 'Edge', { ...SEEN, referer: '', path: '/fonts/prompt-600-latin.woff2' }, 'browser name, page file without the page'],
+  ['search from Brazil',        CHROME_WIN, 'Chrome', { ...SEEN, path: '/search.html', country: 'BR' }, 'search from abroad'],
+  ['search API from the US',    CHROME_WIN, 'Chrome', { ...SEEN, path: '/api/v1/search', country: 'US' }, 'search from abroad'],
+];
+for (const [what, ua, agent, seen, want] of TOLD) {
+  const got = loggedAs(ua, agent, seen);
+  const g = got ? got.agent : null;
+  if (g === want && (!got || got.category === 'other')) pass++;
+  else fails.push({ ua: what, want: String(want), got: String(g) });
+}
+const total = CASES.length + HOSTED.length + 1 + TOLD.length;
 
 console.log(`classify: ${pass}/${total} passed`);
 if (fails.length) {
