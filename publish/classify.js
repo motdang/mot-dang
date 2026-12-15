@@ -345,6 +345,8 @@ export const TELLS = {
   h11: 'browser name over HTTP/1.1',
   noPage: 'browser name, page file without the page',
   abroad: 'search from abroad',
+  port: 'side port',
+  noSign: 'no sign of a reader',
 };
 
 /**
@@ -357,8 +359,9 @@ export const TELLS = {
  *    itself as referrer for these. Map data, /api/ and JSON are left out: the
  *    map library fetches them from a worker that sends none (155 of our own
  *    such requests on 26 Nov to 15 Dec). /sw.js too (update checks);
- *  - a search from outside Thailand on motdang.net: 3.06M of them 7–14 Dec, when
- *    the browser script saw 70 search pages opened by readers anywhere.
+ *  - a side port (motdang.net:2082 and the like);
+ *  - on motdang.net, no sign of a reader (below); a search from abroad named apart:
+ *    3.06M of them 7–14 Dec, when the browser script saw 70 search pages opened.
  * @returns {{category: string, agent: string} | null}
  */
 export function loggedAs(ua, agent, { asn, org, protocol, referer, path, country, host } = {}) {
@@ -367,7 +370,15 @@ export function loggedAs(ua, agent, { asn, org, protocol, referer, path, country
   const appleEngine = /\b(CriOS|EdgiOS|FxiOS)\//.test(ua || '');
   if (CHROMIUM.has(agent) && !appleEngine && protocol === 'HTTP/1.1') return { category: 'other', agent: TELLS.h11 };
   if (!referer && path && PAGE_FILE.test(path) && path !== '/sw.js') return { category: 'other', agent: TELLS.noPage };
-  if (/(^|\.)motdang\.net$/.test(host || '') && path && SEARCH_DOOR.test(path) && country && country !== 'TH')
-    return { category: 'other', agent: TELLS.abroad };
-  return null;
+  if (/:\d+$/.test(host || '')) return { category: 'other', agent: TELLS.port };
+  if (!/(^|\.)motdang\.net$/.test(host || '')) return null;
+  /* On motdang.net a browser name counts as a reader only with a sign of one
+   * (2026-12-15, her "Yes, switch it"): HTTP/3, which the scrapers' proxies do not
+   * carry (since 26 Nov: Thailand 80% of such rows, US 1%, Brazil 0%), or a page,
+   * not search, from Thailand, since a browser's first visit is HTTP/2. */
+  const search = !!(path && SEARCH_DOOR.test(path));
+  if (protocol === 'HTTP/3') return null;
+  if (country === 'TH' && !search) return null;
+  if (search && country && country !== 'TH') return { category: 'other', agent: TELLS.abroad };
+  return { category: 'other', agent: TELLS.noSign };
 }
