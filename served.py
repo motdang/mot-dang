@@ -86,15 +86,41 @@ def day_th(d: dt.date) -> str:
 
 
 def count(to: dt.date) -> int:
-    """Requests from anything not counted as a person, 27 Sept 00:00 Chiang Mai time up to `to`."""
+    """Machine requests to motdang.net from 27 Sept 00:00 Chiang Mai time up to `to`.
+
+    Recounted 15 Dec 2026 (vk_people.py): whole days come from the open data's index, where
+    rows the site filed as people but a rule calls machines are counted as machines; a day not
+    yet recounted, from the log as the site labels it. Search pages, logged
+    apart from 7 Dec 14:42 UTC (search_eye) and left out of the open data, are added here."""
     from vk_weekly import N, sql, utc
-    w = (f"blob1 = '{HOST}' AND timestamp >= toDateTime('{utc(BASE_TO + dt.timedelta(days=1))}') "
-         f"AND timestamp < toDateTime('{utc(to)}') AND blob2 != 'human'")
-    return sum(int(float(r["n"])) for r in sql(f"SELECT blob1 s, {N} FROM traffic_eye WHERE {w} GROUP BY s"))
+    from vk_export import get_json
+    import vk_people as P
+    start = BASE_TO + dt.timedelta(days=1)
+    days = {d["day"]: d for d in (get_json("index.json") or {"days": []})["days"]}
+    n, d = 0, start
+    while d < to:
+        x = days.get(d.isoformat())
+        if x and "requests_by_site" in x:
+            n += int(x["requests_by_site"].get(HOST, 0))
+            # requests filed as people beyond what readers and we could make (vk_export.readers_day)
+            n += int((x.get("readers") or {}).get("machines_in_people", 0))
+        else:  # a day not recounted: the log as labelled
+            w = f"blob1 = '{HOST}' AND timestamp >= toDateTime('{utc(d)}') AND timestamp < toDateTime('{utc(d + dt.timedelta(days=1))}') AND blob2 != 'human'"
+            n += sum(int(float(r["n"])) for r in sql(f"SELECT {N} FROM traffic_eye WHERE {w}"))
+        d += dt.timedelta(days=1)
+    # search pages: everything not filed as people, plus people-filed rows with no sign of a
+    # reader (vk_people.py: a search counts as a person only over HTTP/3, off hosting networks)
+    ws = f"blob1 = '{HOST}' AND timestamp >= toDateTime('{utc(start)}') AND timestamp < toDateTime('{utc(to)}')"
+    n += sum(int(float(r["n"])) for r in sql(f"SELECT {N} FROM search_eye WHERE {ws} AND blob2 != 'human'"))
+    for r in sql(f"SELECT blob15 asn, blob16 org, substring(blob18, 1, 6) = 'HTTP/3' h3, {N} "
+                 f"FROM search_eye WHERE {ws} AND blob2 = 'human' GROUP BY asn, org, h3 LIMIT 1000000"):
+        if P.hosted(r["asn"], r["org"]) or r["h3"] not in (1, "1", True):
+            n += int(float(r["n"]))
+    return n
 
 
 def regulars() -> tuple[dict, list]:
-    weeks = sorted((DATA / "voight-kampff").glob("*.json"))
+    weeks = sorted((DATA / "voight-kampff").glob("20*-*-*.json"))
     if not weeks:
         return {}, []
     w = json.loads(weeks[-1].read_text())
@@ -245,7 +271,7 @@ def main() -> None:
     d = {"served": served, "millions": served // 1_000_000, "as_of": today.isoformat(),
          "base": {"n": BASE, "from": BASE_FROM.isoformat(), "to": BASE_TO.isoformat(), "by": "Nan"},
          "since": since, "since_from": (BASE_TO + dt.timedelta(days=1)).isoformat(),
-         "since_what": "traffic_eye requests, category not human",
+         "since_what": "machine requests to motdang.net, pages and search, recounted 15 Dec 2026 (vk_people.py rules); whole days from the open data index",
          "week": wk, "regulars": bots, "menu": menu}
     OUT.mkdir(parents=True, exist_ok=True)
     (DATA / "served.json").write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
