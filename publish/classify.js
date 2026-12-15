@@ -331,3 +331,43 @@ export function hostedNetwork(asn, org) {
   if (HOSTED_ASNS.has(Number(asn)) || (o && HOSTED_OWNER.test(o) && !PEOPLE_OWNER.test(o))) return (o || `AS${asn}`).slice(0, 40);
   return null;
 }
+
+/* Tells that a browser-named request is not a reader, for the traffic log only
+ * (2026-12-15, her "separate as many bots from people as you can"). Each was
+ * checked against our own marked browsers (category 'ours') before going in.
+ * Like hostedNetwork(), classify() and so the 402 and mh1 do not use these. */
+const CHROMIUM = new Set(['Chrome', 'Edge', 'Opera', 'Samsung Internet']);
+const PAGE_FILE = /\.(m?js|css|woff2?)$/i;    // what a page asks for, with the page as referrer
+const SEARCH_DOOR = /^\/(find|search)(\/|\.html)?$|^\/api\/v1\/(search|suggest)(\/|$)/;
+
+export const TELLS = {
+  hosted: 'data centre',                    // hostedNetwork() names the owner after it
+  h11: 'browser name over HTTP/1.1',
+  noPage: 'browser name, page file without the page',
+  abroad: 'search from abroad',
+};
+
+/**
+ * What the traffic log should call a request classify() filed as 'human'.
+ * Returns null when nothing says otherwise.
+ *  - hosting or proxy network: hostedNetwork();
+ *  - Chromium's name over HTTP/1.1: Chromium speaks HTTP/2 or 3 to Cloudflare
+ *    (CriOS and EdgiOS are Apple's engine and are left out);
+ *  - a script, stylesheet or font asked for with no Referer: a page sends
+ *    itself as referrer for these. Map data, /api/ and JSON are left out: the
+ *    map library fetches them from a worker that sends none (155 of our own
+ *    such requests on 26 Nov to 15 Dec). /sw.js too (update checks);
+ *  - a search from outside Thailand on motdang.net: 3.06M of them 7–14 Dec, when
+ *    the browser script saw 70 search pages opened by readers anywhere.
+ * @returns {{category: string, agent: string} | null}
+ */
+export function loggedAs(ua, agent, { asn, org, protocol, referer, path, country, host } = {}) {
+  const net = hostedNetwork(asn, org);
+  if (net) return { category: 'other', agent: `${TELLS.hosted} · ${net}` };
+  const appleEngine = /\b(CriOS|EdgiOS|FxiOS)\//.test(ua || '');
+  if (CHROMIUM.has(agent) && !appleEngine && protocol === 'HTTP/1.1') return { category: 'other', agent: TELLS.h11 };
+  if (!referer && path && PAGE_FILE.test(path) && path !== '/sw.js') return { category: 'other', agent: TELLS.noPage };
+  if (/(^|\.)motdang\.net$/.test(host || '') && path && SEARCH_DOOR.test(path) && country && country !== 'TH')
+    return { category: 'other', agent: TELLS.abroad };
+  return null;
+}
