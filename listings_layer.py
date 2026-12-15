@@ -320,7 +320,8 @@ def emit(g, data):
     SHIP_GLOBS = ("feed*.xml",)
     # map/ holds the map blocks' script and the register's pins
     # (listing-sheet/mapblock.py); every page with a block fetches from it.
-    SHIP_DIRS = ("b", "reso", "register", "map")
+    # hunt/ is the house hunt page and its data (listing-sheet/hunt.py).
+    SHIP_DIRS = ("b", "reso", "register", "map", "hunt")
     dest = docs / "listings"
     dest.mkdir(parents=True, exist_ok=True)
     for name in SHIPS:
