@@ -4,7 +4,7 @@
  * worker-media/ (the four picture folders) both import this file, so a picture
  * is classified, redirected, asked for payment and counted exactly as a page is.
  * Moved here from worker.js on 2026-10-13 with no change to what it does. */
-import { classify } from "./classify.js";
+import { classify, hostedNetwork } from "./classify.js";
 import { shareLand } from "./sharesense.js";
 import { crawlAsk, crawlListen, workAsk, workOn } from "./crawlpay.js";
 
@@ -64,8 +64,14 @@ export function record(request, response, env, ms) {
   /* A map beacon is not an arrival: mapSense writes its own rows. Nor is a
    * live share's position, sent every few seconds for an hour. */
   if (url.pathname === "/api/map" || url.pathname === "/api/share" || url.pathname.startsWith("/api/find") || url.pathname.startsWith("/api/live")) return;
-  const { category, agent } = classify(request.headers.get("user-agent") || "",
+  let { category, agent } = classify(request.headers.get("user-agent") || "",
     { asn: request.cf?.asn, headers: request.headers });
+  /* a browser on a hosting or proxy network is logged as a machine (2026-12-15);
+   * the 402 and mh1 still go by classify() alone, see hostedNetwork() */
+  if (category === "human") {
+    const net = hostedNetwork(request.cf?.asn, request.cf?.asOrganization);
+    if (net) { category = "other"; agent = `data centre · ${net}`; }
+  }
 
   let refHost = "";
   const ref = request.headers.get("referer");

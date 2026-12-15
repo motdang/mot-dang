@@ -29,6 +29,8 @@
  * self-declaration and the numbers should be read as such.
  */
 
+import { HOSTED_ASNS, HOSTED_OWNER, PEOPLE_OWNER } from './hosting_networks.js';
+
 // Ordered most-specific first: Google-Extended must beat Googlebot, and
 // Claude-User (a person asking Claude to fetch a page) is not ClaudeBot (the
 // training crawler) even though both say "Claude".
@@ -310,3 +312,22 @@ export function isHuman(category) {
 }
 
 export const CATEGORIES = ['human', 'ai', 'search', 'social', 'seo', 'monitor', 'tool', 'other', 'none', 'ours'];
+
+/**
+ * For the traffic log only: the hosting or proxy network a browser row came
+ * from, or null. Added 2026-12-15: since 26 Nov, 42% of motdang.net rows filed
+ * as people came from such networks (AS394814 alone 177k), because the list in
+ * dressedAsBrowser() holds 22 clouds by hand.
+ *
+ * Kept apart from classify() on purpose: classify() also decides the search
+ * 402 and the machine_eye rows of experiment mh1 (13–27 Dec), which must not
+ * change while it runs. Whether this joins classify() after 27 Dec is Nan's.
+ *
+ * @param {number|string|undefined} asn request.cf.asn
+ * @param {string|undefined} org request.cf.asOrganization
+ */
+export function hostedNetwork(asn, org) {
+  const o = String(org || '').trim();
+  if (HOSTED_ASNS.has(Number(asn)) || (o && HOSTED_OWNER.test(o) && !PEOPLE_OWNER.test(o))) return (o || `AS${asn}`).slice(0, 40);
+  return null;
+}

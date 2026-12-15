@@ -1,5 +1,5 @@
 /** Real User-Agent strings, checked against what we claim about them. */
-import { classify } from '../publish/classify.js';
+import { classify, hostedNetwork } from '../publish/classify.js';
 
 const CHROME_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36';
 const REAL_CHROME = { 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'document' };
@@ -104,7 +104,34 @@ for (const [ua, wantCat, wantAgent, seen] of CASES) {
   else fails.push({ ua: ua.slice(0, 66), want: `${wantCat}/${wantAgent}`, got: `${got.category}/${got.agent}` });
 }
 
-console.log(`classify: ${pass}/${CASES.length} passed`);
+// --- hosting networks, traffic log only (added 2026-12-15) -------------------
+// classify() itself is unchanged: the 402 and mh1 go by it until 27 Dec.
+const HOSTED = [
+  [394814, 'FOP Loginov Andrey Vyacheslavovich', 'FOP Loginov Andrey Vyacheslavovich'],  // the 15 Dec flood
+  [212238, 'Datacamp Limited', 'Datacamp Limited'],                                       // on the public list
+  [55286, '', 'AS55286'],                                                                  // no owner name
+  [6079, 'UAB code200', 'UAB code200'],                                                    // proxy space on RCN
+  [2914, 'Bright Data, Ltd', 'Bright Data, Ltd'],                                          // proxy space on NTT
+  [6079, 'RCN', null],                                                                     // RCN's own homes
+  [23969, 'TOT Public Company Limited Bangkok', null],
+  [7922, 'Comcast Cable Communications, LLC', null],
+  [29465, 'MTN Nigeria', null],                                                            // on the list, taken out
+  [15169, 'Google LLC', null],
+  [13335, 'Cloudflare London, LLC', null],                                                 // WARP users
+  [12978, 'DOL DATACENTER - VAE ADSL DYNAMIC', null],                                     // homes, says so
+  [36963, 'Gabrone WIMAX 512 no hosting', null],
+  [undefined, undefined, null],
+];
+for (const [asn, org, want] of HOSTED) {
+  const got = hostedNetwork(asn, org);
+  if (got === want) pass++;
+  else fails.push({ ua: `hostedNetwork(${asn}, ${org})`, want: String(want), got: String(got) });
+}
+{ const got = classify(CHROME_WIN, { asn: 394814, headers: new Headers(REAL_CHROME) });
+  if (got.category === 'human') pass++; else fails.push({ ua: 'classify on AS394814 stays as it was', want: 'human', got: got.category }); }
+const total = CASES.length + HOSTED.length + 1;
+
+console.log(`classify: ${pass}/${total} passed`);
 if (fails.length) {
   console.log('\nFAILURES:');
   for (const f of fails) console.log(`  ${f.ua}\n     want ${f.want}\n      got ${f.got}`);
