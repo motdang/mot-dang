@@ -71,6 +71,8 @@ Here: {span}, {here_rows:,} rows; each month is added after it ends. The daily f
 
 People appear only as counts per hour, page and country, in the `people` config.
 
+Recounted 15 Dec 2026: on motdang.net a browser name counts as a person only with a sign of one: HTTP/3 (the scrapers' proxies carry TCP only), or a page, not search, from Thailand; before 26 Nov, when the connection was not yet logged, a page from Thailand or from a country where Cloudflare Web Analytics saw a reader that week (desktop Linux aside). Everything else is in `bots`, kind `other`, its reason in `caller`. September to November as recounted are in `recounted-2026-12-15/`; the files under `data/` are as first published; months from December are recounted already. 8 to 14 Sep could not be recounted. Rules and what they can get wrong: https://motdang.net/voight-kampff/data/README.txt `readers.csv` (15 Dec 2026) counts motdang.net each day as readers, the site's own visits and bots by Cloudflare Web Analytics, and the requests that leaves to machines: 15 Sep to 14 Dec, 1,385 reader visits (15 a day) and 99.66% of requests machines. `people` files still carry everything the log filed as people, the site's own visits and machines it cannot tell apart included.
+
 - Daily files, refreshed each night: https://motdang.net/voight-kampff/data/
 - Monthly releases on GitHub: https://github.com/{GH}/releases
 - Ask it in your browser with SQL: https://motdang.net/voight-kampff/#ask
