@@ -19637,6 +19637,14 @@ def build():
     for _hand in ("served", "roadworks"):
         if (ROOT / "assets" / _hand).is_dir():
             shutil.copytree(ROOT / "assets" / _hand, DOCS / _hand, dirs_exist_ok=True)
+    # Mottie's privacy policy and terms at /mottie/privacy and /mottie/terms (Nan, 2026-12-17:
+    # Google Play links to the privacy policy). Two pages, Thai and English, generated in the
+    # Mottie repo (apps/mobile: npm run gen:legal → docs/legal/site/) and installed into
+    # assets/mottie/; same copy as /voight-kampff. No index.html, so not a site and no card.
+    #   python3 publish/deploy.py --only mottie --yes
+    _mottie = ROOT / "assets" / "mottie"
+    if _mottie.is_dir():
+        shutil.copytree(_mottie, DOCS / "mottie", dirs_exist_ok=True)
     # The Plan at /the-plan — the pitch deck, one static page. Built elsewhere (the-plan) with
     # SITE_URL=https://motdang.net/the-plan and installed into assets/the-plan/, copied here
     # for the same reason /loop and /ghost are.
