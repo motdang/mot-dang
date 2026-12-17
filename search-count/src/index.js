@@ -7,7 +7,7 @@
  * (publish/searchday.js), so a flood does not arrive here one for one. */
 import { DurableObject } from "cloudflare:workers";
 import { config, take } from "./count.js";
-import { spend } from "./budget.js";
+import { spend, reader } from "./budget.js";
 
 export class SearchDay extends DurableObject {
   constructor(ctx, env) {
@@ -36,6 +36,8 @@ export class SearchDay extends DurableObject {
   take(who) { return take(this.store, config(this.env), who); }
   /* what the site's isolates read since they last said (publish/searchbudget.js) */
   spend(r) { return spend(this.store, this.env, r); }
+  /* one search from the readers' share (publish/readers.js) */
+  reader(id) { return reader(this.store, this.env, id); }
 }
 
 export default { fetch: () => new Response("not found", { status: 404 }) };

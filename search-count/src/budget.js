@@ -1,6 +1,6 @@
 /* The day's spending on the search and what it allows, apart from Cloudflare so
  * that tests/test_searchbudget.mjs runs it under plain node. */
-import { dayOf } from "./count.js";
+import { dayOf, midnight } from "./count.js";
 
 const num = (v, d) => (/^\d+(\.\d+)?$/.test(String(v ?? "").trim()) ? Number(v) : d);
 export const MODES = new Set(["full", "tight", "lean", "static"]);
@@ -11,7 +11,12 @@ export const MODES = new Set(["full", "tight", "lean", "static"]);
 export function limits(env, now) {
   const from = Date.parse(env.ROWS_FROM || "") || 0;
   const rows = now < from ? num(env.ROWS_DAY_FIRST, 4e8) : num(env.ROWS_DAY, 7.5e8);
-  return { rows, hard: rows * Math.max(1, num(env.ROWS_HARD_X, 1.5)), tight: rows * num(env.TIGHT_AT, 0.6),
+  const hard = rows * Math.max(1, num(env.ROWS_HARD_X, 1.5));
+  /* the readers' share (publish/readers.js): the last part of the hard limit, so
+   * the day's total is the same with it and without it */
+  const on = now >= (Date.parse(env.READ_FROM || "") || Infinity);
+  const share = on ? Math.min(0.5, num(env.READ_SHARE, 0)) : 0;
+  return { rows, hard, shut: hard * (1 - share), readMax: num(env.READ_MAX, 60), tight: rows * num(env.TIGHT_AT, 0.6),
            vec: num(env.VEC_DAY, 5000), mode: MODES.has(env.SEARCH_MODE) ? env.SEARCH_MODE : "auto",
            ceiling: num(env.DAY_MAX, 0) > 0,
            expOn: env.EXP === "on", expUntil: Date.parse(env.EXP_UNTIL || "") || 0, expUsd: num(env.EXP_USD, 15) };
@@ -40,7 +45,19 @@ export function spend(store, env, { rows = 0, vec = 0, exp = 0, expCalls = 0, tr
   const since = now - store.get("x:trip");
   const R = store.get("rows"), V = store.get("vec");
   const usd = expUsd(store.get("x:rows"), store.get("x:calls"));
-  const mode = L.mode !== "auto" ? L.mode : R >= L.hard ? "static" : R >= L.rows ? "lean" : since < CALM ? "lean" : R >= L.tight || since < WARY ? "tight" : "full";
+  const mode = L.mode !== "auto" ? L.mode : R >= L.shut ? "static" : R >= L.rows ? "lean" : since < CALM ? "lean" : R >= L.tight || since < WARY ? "tight" : "full";
   return { mode, calm: since < CALM, vec: V < L.vec, ceiling: L.ceiling, rows: R, vecs: V, trips: store.get("trips"), limit: L.rows, hard: L.hard,
+           open: L.mode === "auto" && mode === "static" && R < L.hard, until: midnight(now),
            exp: L.expOn && now < L.expUntil && usd < L.expUsd, expUsd: Math.round(usd * 1e4) / 1e4 };
+}
+
+/* One search from the readers' share by one mark: READ_MAX a day each. */
+export function reader(store, env, id, now = Date.now()) {
+  const day = dayOf(now);
+  if (store.day() !== day) store.reset(day);
+  const k = "r:" + String(id).slice(0, 40), L = limits(env, now);
+  if (store.get("rows") >= L.hard || store.get(k) >= L.readMax) return { go: false };
+  store.add(k, 1);
+  store.add("readers", 1);
+  return { go: true };
 }
