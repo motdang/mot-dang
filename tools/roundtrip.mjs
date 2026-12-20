@@ -13,6 +13,7 @@
  *   node tools/roundtrip.mjs            # all cases, exit 1 on a failure
  *   node tools/roundtrip.mjs --only map_google
  */
+import { execFileSync } from "node:child_process";
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, appendFileSync, existsSync, unlinkSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
@@ -88,7 +89,9 @@ const CARD = `(document.querySelector('.mfsheet:not([hidden]) h2') || {}).textCo
 /* ---- the cases ------------------------------------------------------------ */
 const CASES = {
   async find_name() {
-    const r = await fetch(`${ORIGIN}/find?q=tulou&fmt=json`, { headers: OURS });
+    /* the mark opens nothing since 2026-12-20; a script carries a signed key */
+    const ant = execFileSync("python3", [new URL("./antkey.py", import.meta.url).pathname]).toString().trim();
+    const r = await fetch(`${ORIGIN}/find?q=tulou&fmt=json`, { headers: { ...OURS, "x-ant-key": ant } });
     if (!r.ok) return `/find answered ${r.status}`;
     const d = await r.json();
     const top = (d.results || [])[0];
