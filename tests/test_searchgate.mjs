@@ -26,6 +26,11 @@ ok(t.includes("1,979,530") && t.includes("263.33") && t.includes("862.89"), "its
 ok(g.headers.get("crawler-price") === `USD ${PRICE}`, "the price header");
 const pr = JSON.parse(decodeURIComponent(escape(atob(g.headers.get("payment-required")))));
 ok(pr.x402Version === 2 && pr.accepts[0].scheme === "work" && pr.extra.you.d30 === 1979530, "x402 reply carries the work scheme and its numbers");
+for (const [m, hh] of [["the test header", { "x-nanobot-test": "1" }], ["the nb_ours cookie", { cookie: "nb_ours=1" }], ["a localhost referer", { referer: "http://localhost:8787/" }]]) {
+  const r = await go(req("curl/8.4", "/find?q=coffee", hh));
+  ok(r && r.status === 402, m + " opens nothing");
+}
+ok(await go(req(CHROME, "/find?q=coffee", { "sec-fetch-mode": "navigate", cookie: "a=1; nb_ours=1" })) === null, "our own marked browser still searches, as a browser");
 const n = await go(req(""));
 ok(n && n.status === 402 && (await n.text()).startsWith("402") , "no user agent gets 402");
 const nj = await go(req("", "/find?q=x", { accept: "application/json" }));

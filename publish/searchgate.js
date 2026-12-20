@@ -21,7 +21,7 @@ export const PRICE = LADDER[3];                       // USD a search
 const WORK_URL = "https://motdang.net/anthill/api/v1/access";
 const MAIL = "nan@motdang.net";
 const LEDGER = "data/bot-ledger.json";
-const PASS = new Set(["human", "ours", "social"]);
+const PASS = new Set(["human", "social"]);
 
 export function gated(pathname) {
   return pathname === "/find" || pathname === "/find/" || pathname === "/find.html" ||
@@ -88,8 +88,14 @@ export function askText(agent, me, j, offer = null) {
 
 export async function searchGate(request, env, url, ctx) {
   if (!gated(url.pathname)) return null;
-  const { category, agent } = classify(request.headers.get("user-agent") || "",
-    { asn: request.cf?.asn, headers: request.headers });
+  /* The marks our own tools carry (x-nanobot-test, nb_ours=1, a localhost
+   * referer) are for counting. Anyone can send them, so they are taken off
+   * before the gate looks (2026-12-20). Our scripts send an ant key. */
+  const h = new Headers(request.headers);
+  h.delete("x-nanobot-test"); h.delete("referer");
+  const ck = (h.get("cookie") || "").split(/;\s*/).filter((c) => c && !/^nb_ours=/.test(c)).join("; ");
+  if (ck) h.set("cookie", ck); else h.delete("cookie");
+  const { category, agent } = classify(h.get("user-agent") || "", { asn: request.cf?.asn, headers: h });
   if (PASS.has(category)) return null;
   if (await accessPass(request, env) === "valid") return null;
   const j = await ledger(env);

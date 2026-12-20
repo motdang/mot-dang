@@ -55,6 +55,14 @@ WHY_TEXT = {"missing": "not here", "kind": "wrong kind", "far": "too far", "clos
 PASS = ("sort", "in", "site", "kind", "sec", "from", "to")
 
 
+_ANT = []
+def _ant():
+    """A one-hour signed key: the x-nanobot-test mark opens nothing since 2026-12-20."""
+    if not _ANT:
+        import pathlib, subprocess
+        _ANT.append(subprocess.run(["python3", str(pathlib.Path(__file__).resolve().parent.parent / "tools" / "antkey.py")], capture_output=True, text=True).stdout.strip())
+    return _ANT[0]
+
 def d1(sql: str) -> list[dict]:
     out = subprocess.run(["npx", "wrangler", "d1", "execute", DB, "--remote", "--json", "--command", sql],
                          cwd=PUBLISH, capture_output=True, text=True, timeout=300)
@@ -128,7 +136,7 @@ def find(base: str, q: str, snap: dict | None = None, n: int = 50) -> dict:
     if snap and snap.get("near"):
         p["near"] = f"{snap['near'][0]},{snap['near'][1]}"
     url = f"{base}/find?{urllib.parse.urlencode(p)}"
-    req = urllib.request.Request(url, headers={"user-agent": UA, "cache-control": "no-cache", "x-nanobot-test": "judged"})
+    req = urllib.request.Request(url, headers={"user-agent": UA, "cache-control": "no-cache", "x-nanobot-test": "judged", "x-ant-key": _ant()})
     for wait in (0, 5, 20):
         time.sleep(wait)
         try:
