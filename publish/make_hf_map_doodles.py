@@ -63,7 +63,7 @@ Each SVG is 64 × 64 and stands on its bottom centre (32, 60), the map point.
 
 ## Credit and licence
 
-Drawings and data: CC BY 4.0, credit **"NaN · Mot Dang (motdang.net)"**. Drawn as SVG code by Claude (Anthropic) for Mot Dang, October 2026.
+Drawings and data: CC BY 4.0, credit **"NaN · Mot Dang (motdang.net)"**. Drawn as SVG code for Mot Dang using Claude, October 2026.
 
 ## ภาษาไทย
 
