@@ -88,6 +88,32 @@ def _third_party_resources(html, own_hosts):
     return hosts
 
 
+def count_rows(path, step=1 << 20):
+    """How many records the JSON array in `path` holds, parsed one at a time.
+
+    places.json is 231 MB. Loading it whole to count it took 2.7 GB more on a server
+    already in swap, and from 2026-12-21 the kernel ended every build here.
+    """
+    dec, gap, n, at = json.JSONDecoder(), re.compile(r"[\s,]*"), 0, 0
+    with open(path, encoding="utf-8") as fh:
+        buf = fh.read(step)
+        if not buf.startswith("["):
+            raise ValueError(f"{path}: not a JSON array")
+        at = 1
+        while True:
+            at = gap.match(buf, at).end()
+            if buf.startswith("]", at):
+                return n
+            try:
+                _, at = dec.raw_decode(buf, at)
+                n += 1
+            except ValueError:
+                more = fh.read(step)
+                if not more:
+                    raise
+                buf, at = buf[at:] + more, 0
+
+
 def emit(g, data):
     page, bi, esc, att = g["page"], g["bi"], g["esc"], g["att"]
     BASE, DOCS, ROOT = g["BASE"], g["DOCS"], g["ROOT"]
@@ -99,7 +125,7 @@ def emit(g, data):
 
     # ---- counts, all read from the files a reader would fetch ----------
     try:
-        places_on_disk = len(json.loads((DOCS / "data" / "places.json").read_text()))
+        places_on_disk = count_rows(DOCS / "data" / "places.json")
     except (OSError, ValueError):
         places_on_disk = None
     # P is the in-memory record count the rest of the build reports; if it was

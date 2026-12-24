@@ -83,6 +83,14 @@ held_note() {
 remember_gate_fail() { say "the gate failed on hand-off $HAND; the next hand-off builds again" }
 
 HAND=$(cat "$STAGE/.handoff" 2>/dev/null)
+# A round the machine stopped leaves its id in in-round: systemd ends the whole service
+# when the kernel kills the build for memory, so nothing below gets to write a verdict.
+# About 40 rounds went that way from 2026-12-21 with no line in walk.jsonl.
+if [[ -s "$SSTATE/in-round" ]]; then
+  say "round $(cat "$SSTATE/in-round") was stopped from outside, usually for memory — nothing published"
+  note "failed" "stopped from outside, usually memory: $(cat "$SSTATE/in-round")"
+  rm -f "$SSTATE/in-round"
+fi
 [[ -z "$HAND" || "$HAND" == "$(cat $SSTATE/attempted 2>/dev/null)" ]] && exit 0
 
 # The laptop's rest holds this side too. A timestamp rests until that moment.
@@ -107,7 +115,8 @@ say "== hand-off $HAND"
 # A Mapillary harvest (~/mly_tiles.py), when one is running, waits while the round
 # builds: 2026-10-11 the build and the harvest together had 2 GB of the 4 GB box in swap.
 pkill -STOP -u "$(id -un)" -f mly_tiles.py 2>/dev/null
-trap 'pkill -CONT -u "$(id -un)" -f mly_tiles.py 2>/dev/null' EXIT
+print -- "$HAND" > "$SSTATE/in-round"
+trap 'rm -f "$SSTATE/in-round"; pkill -CONT -u "$(id -un)" -f mly_tiles.py 2>/dev/null' EXIT
 # A data file the laptop sent while something was still writing it does not
 # parse; the working tree keeps last round's copy of it (tools/datacheck.py).
 HELD=()
