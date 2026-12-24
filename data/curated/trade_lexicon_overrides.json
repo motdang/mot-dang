@@ -3,6 +3,9 @@
   "50": {
    "gloss": "50 (as written on the sign)"
   },
+  "API สาธารณะ": {
+   "reading": "API Satharana"
+  },
   "Bill": {
    "gloss": "bill printing"
   },
@@ -153,6 +156,9 @@
    "gloss": "child development stimulation",
    "reading": "Kratun Phatthanakan Dek"
   },
+  "กระเนื้อ": {
+   "gloss": "seborrhoeic keratosis (raised brown spot)"
+  },
   "กระเป๋ากล้อง": {
    "gloss": "camera bags",
    "reading": "Krapao Klong"
@@ -276,7 +282,8 @@
    "reading": "Kangkeng Yin"
   },
   "การจัดทำบัญชี": {
-   "gloss": "bookkeeping"
+   "gloss": "bookkeeping",
+   "reading": "Kanchat Tham Banchi"
   },
   "การพิมพ์": {
    "gloss": "printing"
@@ -289,6 +296,10 @@
    "gloss": "wedding cards",
    "reading": "Kat Taengngan"
   },
+  "กำจัดขนถาวร": {
+   "reading": "Kamchat Khon Thawon",
+   "gloss": "permanent hair removal"
+  },
   "กำจัดเห็บ": {
    "gloss": "tick removal"
   },
@@ -297,6 +308,12 @@
   },
   "กำจัดเห็บหมัด": {
    "gloss": "tick and flea treatment"
+  },
+  "กำจัดไฝ": {
+   "gloss": "mole removal"
+  },
+  "กิจกรรมบำบัด": {
+   "reading": "Kitchakam Bambat"
   },
   "กิ๊ฟชอฟ": {
    "gloss": "gift shop",
@@ -329,10 +346,12 @@
    "gloss": "photo enlargement"
   },
   "ขยายรูปภาพ": {
-   "gloss": "photo enlargement"
+   "gloss": "photo enlargement",
+   "reading": "Khayai Rup Phap"
   },
   "ของขวัญ": {
-   "gloss": "gifts"
+   "gloss": "gifts",
+   "reading": "Khong Khwan"
   },
   "ของชำร่วยงานศพ": {
    "gloss": "funeral keepsakes",
@@ -382,7 +401,8 @@
    "reading": "Khai Plik Upakon Khrueangchai Faifa"
   },
   "ขายฟองน้ำ": {
-   "gloss": "foam and sponge sales"
+   "gloss": "foam and sponge sales",
+   "reading": "Khai Fong Nam"
   },
   "ขายฟิลม์": {
    "gloss": "film sales",
@@ -415,6 +435,10 @@
   "ขายแก๊สหุงต้ม": {
    "gloss": "cooking gas sales"
   },
+  "ขี้แมลงวัน": {
+   "reading": "Khi Malaengwan",
+   "gloss": "small flat mole"
+  },
   "ขึ้นล้อ": {
    "gloss": "wheel building"
   },
@@ -440,7 +464,8 @@
    "gloss": "civil cases"
   },
   "ครอบฟัน": {
-   "gloss": "dental crowns"
+   "gloss": "dental crowns",
+   "reading": "Khrop Fan"
   },
   "ครอบฟันการจัดฟัน": {
    "gloss": "crowns and braces",
@@ -517,7 +542,8 @@
    "reading": "Khupong Phaekkecching"
   },
   "คู่มือเตรียมสอบ": {
-   "gloss": "exam preparation books"
+   "gloss": "exam preparation books",
+   "reading": "Khu Mue Triam Sop"
   },
   "งานกระจก": {
    "gloss": "glasswork"
@@ -535,7 +561,8 @@
    "gloss": "fitted kitchen work"
   },
   "งานช่างอลูมิเนียม": {
-   "gloss": "aluminium fabrication"
+   "gloss": "aluminium fabrication",
+   "reading": "Ngan Chang Aluminiam"
   },
   "งานทะเบียน": {
    "gloss": "registration work",
@@ -562,7 +589,8 @@
    "reading": "Ngan Pam Nun"
   },
   "งานป้าย": {
-   "gloss": "sign work"
+   "gloss": "sign work",
+   "reading": "Ngan Pai"
   },
   "งานพรอม": {
    "gloss": "prom"
@@ -624,17 +652,20 @@
    "reading": "Ngan Lesoe"
   },
   "งานเหล็ก": {
-   "gloss": "steelwork"
+   "gloss": "steelwork",
+   "reading": "Ngan Lek"
   },
   "งานเหล็กดัด": {
-   "gloss": "wrought iron work"
+   "gloss": "wrought iron work",
+   "reading": "Ngan Lek Dat"
   },
   "งานโครงมัลเทอชีส": {
    "gloss": "multi-truss roof framing",
    "reading": "Ngan Khrong Manthoechit"
   },
   "งานโครงเหล็ก": {
-   "gloss": "steel framing"
+   "gloss": "steel framing",
+   "reading": "Ngan Khrong Lek"
   },
   "งานโซฟา": {
    "gloss": "sofa work",
@@ -668,6 +699,9 @@
   "จดทะเบียนบริษัท": {
    "gloss": "company registration",
    "reading": "Chot Thabian Borisat"
+  },
+  "จดทะเบียนบริษัทไทย": {
+   "reading": "Chot Thabian Borisat Thai"
   },
   "จดทะเบียนบรืษัท": {
    "gloss": "company registration",
@@ -735,7 +769,8 @@
    "gloss": "procession organising"
   },
   "จัดงานแต่ง": {
-   "gloss": "wedding organising"
+   "gloss": "wedding organising",
+   "reading": "Chat Ngan Taeng"
   },
   "จัดฟัน": {
    "gloss": "braces, orthodontics"
@@ -751,13 +786,15 @@
    "gloss": "metal braces"
   },
   "จัดฟันใส": {
-   "gloss": "clear aligners"
+   "gloss": "clear aligners",
+   "reading": "Chatfan Sai"
   },
   "จัดส่ง": {
    "gloss": "delivery"
   },
   "จานดาวเทียม": {
-   "gloss": "satellite dishes"
+   "gloss": "satellite dishes",
+   "reading": "Chan Daothiam"
   },
   "จำหน่าย": {
    "gloss": "sales"
@@ -778,7 +815,8 @@
    "reading": "Chamnai Rot Chakkrayanyon"
   },
   "จำหน่ายรองเท้าหนัง": {
-   "gloss": "leather shoe sales"
+   "gloss": "leather shoe sales",
+   "reading": "Chamnai Rongthao Nang"
   },
   "จำหน่ายสัตว์เลี้ยง": {
    "gloss": "pet sales"
@@ -820,6 +858,10 @@
    "gloss": "monk's robe",
    "reading": "Chiwon"
   },
+  "จี้ไฝ": {
+   "reading": "Chi Fai",
+   "gloss": "mole cautery"
+  },
   "จุดจอดรถ": {
    "gloss": "parking point"
   },
@@ -838,10 +880,12 @@
    "reading": "Chalak Banchuphan"
   },
   "ฉลากสินค้า": {
-   "gloss": "product labels"
+   "gloss": "product labels",
+   "reading": "Chalak Sinkha"
   },
   "ฉลากสินค้าด่วน": {
-   "gloss": "express product labels"
+   "gloss": "express product labels",
+   "reading": "Chalak Sinkha Duan"
   },
   "ฉลุลาย": {
    "gloss": "fretwork, cut-out patterns"
@@ -863,10 +907,15 @@
    "gloss": "civil-service uniform"
   },
   "ชุดครัวสแตนเลส": {
-   "gloss": "stainless steel kitchens"
+   "gloss": "stainless steel kitchens",
+   "reading": "Chut Khrua Sataenlet"
   },
   "ชุดครุย": {
-   "gloss": "academic gown"
+   "gloss": "academic gown",
+   "reading": "Chut Khrui"
+  },
+  "ชุดครูเอกชน": {
+   "reading": "Chut Khru Ekkachon"
   },
   "ชุดนิทรรศการ": {
    "gloss": "exhibition stands",
@@ -876,7 +925,8 @@
    "gloss": "women's dress hire"
   },
   "ชุดพรีเวดดิ้ง": {
-   "gloss": "pre-wedding shoot dress"
+   "gloss": "pre-wedding shoot dress",
+   "reading": "Chut Phriwetding"
   },
   "ชุดพานเทียนพรรษา": {
    "gloss": "Lenten candle offering trays",
@@ -892,7 +942,8 @@
    "gloss": "evening gown"
   },
   "ชุดราตรีเช่า": {
-   "gloss": "evening gown hire"
+   "gloss": "evening gown hire",
+   "reading": "Chut Ratri Chao"
   },
   "ชุดลีดเดอร์": {
    "gloss": "cheerleader kit"
@@ -956,16 +1007,21 @@
    "reading": "Chup Khromiam"
   },
   "ช่างงานเหล็ก": {
-   "gloss": "steel fabricator"
+   "gloss": "steel fabricator",
+   "reading": "Chang Ngan Lek"
   },
   "ช่างถ่ายภาพ": {
    "gloss": "photographer"
+  },
+  "ช่างภาพ": {
+   "reading": "Chang Phap"
   },
   "ช่างอลูมิเนียม": {
    "gloss": "aluminium fabricator"
   },
   "ช่างแต่งหน้า": {
-   "gloss": "make-up artist"
+   "gloss": "make-up artist",
+   "reading": "Chang Taeng Na"
   },
   "ซองจดหมาย": {
    "gloss": "envelopes",
@@ -1008,7 +1064,8 @@
    "gloss": "laundry by the piece"
   },
   "ซักผ้ารายวัน": {
-   "gloss": "laundry by the day"
+   "gloss": "laundry by the day",
+   "reading": "Sakpha Rai Wan"
   },
   "ซักผ้ารายเดือน": {
    "gloss": "laundry by the month"
@@ -1040,19 +1097,22 @@
    "gloss": "silk washing"
   },
   "ซักรองเท้า": {
-   "gloss": "shoe washing"
+   "gloss": "shoe washing",
+   "reading": "Sak Rongthao"
   },
   "ซักรายชิ้น": {
    "gloss": "laundry by the piece"
   },
   "ซักรายวัน": {
-   "gloss": "laundry by the day"
+   "gloss": "laundry by the day",
+   "reading": "Sak Rai Wan"
   },
   "ซักรายเดือน": {
    "gloss": "laundry by the month"
   },
   "ซักรีดเสื้อผ้าบริการรับส่ง": {
-   "gloss": "laundry with pick-up and delivery"
+   "gloss": "laundry with pick-up and delivery",
+   "reading": "Sakrit Sueapha Borikan Rap Song"
   },
   "ซักรีดแห้ง": {
    "gloss": "dry cleaning and pressing"
@@ -1154,7 +1214,8 @@
    "gloss": "suitcase repair"
   },
   "ซ่อมกระโปรง": {
-   "gloss": "skirt repair"
+   "gloss": "skirt repair",
+   "reading": "Som Kraprong"
   },
   "ซ่อมกล้อง": {
    "gloss": "camera repair",
@@ -1252,7 +1313,8 @@
    "gloss": "curtain repair"
   },
   "ซ่อมพัดลม": {
-   "gloss": "fan repair"
+   "gloss": "fan repair",
+   "reading": "Som Phat Lom"
   },
   "ซ่อมมอเตอร์": {
    "gloss": "motor repair",
@@ -1273,6 +1335,9 @@
   "ซ่อมมอเตอร์ไซต์": {
    "gloss": "motorcycle repair",
    "reading": "Som Motoesai"
+  },
+  "ซ่อมมือถือ": {
+   "reading": "Som Muethue"
   },
   "ซ่อมมือถืออาเขต": {
    "gloss": "phone repair at Arcade",
@@ -1326,7 +1391,8 @@
    "reading": "Som Upakon Ilekthronik"
   },
   "ซ่อมอุปกรณ์ไฟฟ้า": {
-   "gloss": "electrical equipment repair"
+   "gloss": "electrical equipment repair",
+   "reading": "Som Upakon Faifa"
   },
   "ซ่อมอเตอร์ไซค์": {
    "gloss": "motorcycle repair",
@@ -1339,7 +1405,8 @@
    "gloss": "washing-machine repair"
   },
   "ซ่อมเครื่องซักผ้านอกสถานที่": {
-   "gloss": "mobile washing-machine repair"
+   "gloss": "mobile washing-machine repair",
+   "reading": "Som Khrueangsakpha Nok Sathanthi"
   },
   "ซ่อมเครื่องดูดฝุ่น": {
    "gloss": "vacuum cleaner repair"
@@ -1381,7 +1448,8 @@
    "gloss": "iron repair"
   },
   "ซ่อมเบาะ": {
-   "gloss": "upholstery repair"
+   "gloss": "upholstery repair",
+   "reading": "Som Bo"
   },
   "ซ่อมเบาะเฟอร์นิเจอร์": {
    "gloss": "furniture upholstery repair",
@@ -1434,6 +1502,9 @@
    "gloss": "sofa repair",
    "reading": "Som Sofa"
   },
+  "ซ่อมโซฟา": {
+   "reading": "Som Sofa"
+  },
   "ซ่อมโน๊ตบุ๊ค": {
    "gloss": "laptop repair",
    "reading": "Som Notbuk"
@@ -1464,7 +1535,8 @@
    "gloss": "jasmine flowers"
   },
   "ดอกไม้สด": {
-   "gloss": "fresh flowers"
+   "gloss": "fresh flowers",
+   "reading": "Dokmai Sot"
   },
   "ดัดดึงข้อต่อ": {
    "gloss": "joint mobilisation"
@@ -1483,6 +1555,9 @@
   "ดูแลผู้ป่วยอัลไซเมอร์": {
    "gloss": "Alzheimer's patient care",
    "reading": "Dulae Phupuai Ansaimoe"
+  },
+  "ดูแลผู้สูงอายุ": {
+   "reading": "Dulae Phu Sung Ayu"
   },
   "ดูแลรักษาผู้สูงอายุ": {
    "gloss": "elderly care",
@@ -1503,7 +1578,8 @@
    "gloss": "photo retouching"
   },
   "ตกแต่งภายในสแตนเลส": {
-   "gloss": "stainless steel interiors"
+   "gloss": "stainless steel interiors",
+   "reading": "Toktaeng Phainai Sataenlet"
   },
   "ตกแต่งรถมอเตอร์ไซค์": {
    "gloss": "motorcycle customising",
@@ -1514,7 +1590,8 @@
    "reading": "Toktaeng Ran Kafae"
   },
   "ตกแต่งหน้าอาคาร": {
-   "gloss": "building facades"
+   "gloss": "building facades",
+   "reading": "Toktaeng Na Akhan"
   },
   "ตกแต่งออฟฟิต": {
    "gloss": "office fit-out",
@@ -1528,8 +1605,15 @@
    "gloss": "dental check-up and fillings",
    "reading": "Truat Fan Ut Fan"
   },
+  "ตรวจวิเคราะห์ทดสอบ": {
+   "reading": "Truat Wikhro Thotsop"
+  },
   "ตรวจสอบบัญชี": {
-   "gloss": "auditing"
+   "gloss": "auditing",
+   "reading": "Truatsop Banchi"
+  },
+  "ตรวจสารพิษตกค้าง": {
+   "reading": "Truat San Phit Tokkhang"
   },
   "ตรวจสุขภาพช่องปาก": {
    "gloss": "oral health check"
@@ -1557,7 +1641,8 @@
    "reading": "Tra Sathaban"
   },
   "ตอกตราไก่": {
-   "gloss": "eyelet punching"
+   "gloss": "eyelet punching",
+   "reading": "Tok Tra Kai"
   },
   "ตัดกระจก": {
    "gloss": "glass cutting"
@@ -1565,8 +1650,12 @@
   "ตัดกระดาษ": {
    "gloss": "paper cutting"
   },
+  "ตัดขน": {
+   "gloss": "poll"
+  },
   "ตัดขนสัตว์": {
-   "gloss": "animal grooming"
+   "gloss": "animal grooming",
+   "reading": "Tatkhon Sat"
   },
   "ตัดขนสุนัข": {
    "gloss": "dog grooming"
@@ -1589,6 +1678,12 @@
   },
   "ตัดชุดครุย": {
    "gloss": "academic gowns, made"
+  },
+  "ตัดชุดตามแฟชั่น": {
+   "reading": "Tatchut Tam Faechan"
+  },
+  "ตัดชุดยูนิฟอร์ม": {
+   "reading": "Tatchut Yunifom"
   },
   "ตัดชุดราชการ": {
    "gloss": "civil service uniforms",
@@ -1650,6 +1745,9 @@
   "ตัดเสื้อผ้าผู้หญิง": {
    "gloss": "women's tailoring"
   },
+  "ตัดเสื้อสุภาพสตรี": {
+   "reading": "Tat Suea Suphap Satri"
+  },
   "ตัดเหล็ก": {
    "gloss": "steel cutting"
   },
@@ -1680,7 +1778,8 @@
    "gloss": "school uniform agent"
   },
   "ตั่งรดน้ำสังข์": {
-   "gloss": "the water-pouring dais"
+   "gloss": "the water-pouring dais",
+   "reading": "Tang Rot Nam Sang"
   },
   "ตั้งนาฬิกา": {
    "gloss": "clock setting and regulation"
@@ -1740,6 +1839,9 @@
    "gloss": "filter installation",
    "reading": "Tit Khrueang Krong"
   },
+  "ติ่งเนื้อ": {
+   "gloss": "skin tag"
+  },
   "ตู้ซักผ้าหยอดเหรียญ": {
    "gloss": "coin-op washing cabinet"
   },
@@ -1747,10 +1849,12 @@
    "gloss": "drinking-water dispenser"
   },
   "ตู้น้ำดื่มบริการฟรี": {
-   "gloss": "free drinking water dispenser"
+   "gloss": "free drinking water dispenser",
+   "reading": "Tunam Duem Borikan Fri"
   },
   "ตู้น้ำดื่มฟรี": {
-   "gloss": "free drinking water"
+   "gloss": "free drinking water",
+   "reading": "Tunam Duem Fri"
   },
   "ตู้น้ำดื่มหยอดเหรียญ": {
    "gloss": "coin-op drinking-water dispenser"
@@ -1800,6 +1904,10 @@
    "gloss": "vehicle tax renewal",
    "reading": "To Phasi"
   },
+  "ต่อวีซ่า": {
+   "reading": "To Wisa",
+   "gloss": "visa extension"
+  },
   "ถอนฟัน": {
    "gloss": "tooth extraction"
   },
@@ -1808,10 +1916,12 @@
    "reading": "Thang Krong Nam"
   },
   "ถุงกระดาษ": {
-   "gloss": "paper bags"
+   "gloss": "paper bags",
+   "reading": "Thung Kradat"
   },
   "ถุงกระดาษทุกชนิด": {
-   "gloss": "paper bags of every kind"
+   "gloss": "paper bags of every kind",
+   "reading": "Thung Kradat Thukchanit"
   },
   "ถุงพลาสติก": {
    "gloss": "plastic bags",
@@ -1850,6 +1960,9 @@
   "ถ่ายพยาธิป้องกันเห็บหมัดไร": {
    "gloss": "deworming, tick, flea and mite prevention"
   },
+  "ถ่ายภาพ": {
+   "gloss": "photo session"
+  },
   "ถ่ายภาพชุดล้านนา": {
    "gloss": "photographed in Lanna dress"
   },
@@ -1857,10 +1970,12 @@
    "gloss": "express photography"
   },
   "ถ่ายภาพติดบัตร": {
-   "gloss": "ID photos"
+   "gloss": "ID photos",
+   "reading": "Thai Phap Tit Bat"
   },
   "ถ่ายภาพนอกสถานที่": {
-   "gloss": "on-location photography"
+   "gloss": "on-location photography",
+   "reading": "Thai Phap Nok Sathanthi"
   },
   "ถ่ายภาพย้อนยุค": {
    "gloss": "period photography"
@@ -1870,7 +1985,8 @@
    "reading": "Thai Phap Rangsi Thang Thantakam"
   },
   "ถ่ายภาพรูปครอบครัว": {
-   "gloss": "family portraits"
+   "gloss": "family portraits",
+   "reading": "Thai Phap Rup Khropkhrua"
   },
   "ถ่ายภาพรูปชุดถ่ายภาพข้าราชการ": {
    "gloss": "civil-service uniform portraits"
@@ -1890,8 +2006,12 @@
   "ถ่ายภาพแต่งงาน": {
    "gloss": "wedding photography"
   },
+  "ถ่ายรูป": {
+   "gloss": "photo session"
+  },
   "ถ่ายรูปครอบครัว": {
-   "gloss": "family portraits"
+   "gloss": "family portraits",
+   "reading": "Thai Rup Khropkhrua"
   },
   "ถ่ายรูปชุดราชการ": {
    "gloss": "civil-service uniform portraits"
@@ -1904,7 +2024,8 @@
    "reading": "Thai Rup Tit Phatsapot"
   },
   "ถ่ายรูปวีซ่า": {
-   "gloss": "visa photos"
+   "gloss": "visa photos",
+   "reading": "Thai Rup Wisa"
   },
   "ถ่ายเอกสารระบบดิจิตอล": {
    "gloss": "digital photocopying",
@@ -1961,7 +2082,8 @@
    "reading": "Tham Tra Yang"
   },
   "ทำบัญชี": {
-   "gloss": "bookkeeping"
+   "gloss": "bookkeeping",
+   "reading": "Tham Banchi"
   },
   "ทำบานเกล็ด": {
    "gloss": "louvre making",
@@ -1992,10 +2114,12 @@
    "reading": "Tham Fan Plom"
   },
   "ทำฟันเด็ก": {
-   "gloss": "children's dentistry"
+   "gloss": "children's dentistry",
+   "reading": "Thamfan Dek"
   },
   "ทำฟันเด็กพิเศษ": {
-   "gloss": "special-needs children's dentistry"
+   "gloss": "special-needs children's dentistry",
+   "reading": "Thamfan Dek Phiset"
   },
   "ทำภาษี": {
    "gloss": "tax filing"
@@ -2065,7 +2189,8 @@
    "reading": "Ti Choet Printoe"
   },
   "ธงญี่ปุ่น": {
-   "gloss": "Japanese-style flag banners"
+   "gloss": "Japanese-style flag banners",
+   "reading": "Thong Yipun"
   },
   "ธนากุลไข่สด": {
    "gloss": "Thanakun fresh eggs",
@@ -2116,7 +2241,8 @@
    "reading": "Nam Duem Alkhalai"
   },
   "น้ำดื่มเติมฟรี": {
-   "gloss": "free water refill"
+   "gloss": "free water refill",
+   "reading": "Nam Duem Toem Fri"
   },
   "น้ำมันเครื่องมอเตอร์ไซค์": {
    "gloss": "motorcycle engine oil",
@@ -2142,10 +2268,12 @@
    "reading": "Borikan resort Samrap Phu Sung Ayu"
   },
   "บริการงานช่าง": {
-   "gloss": "tradesman services"
+   "gloss": "tradesman services",
+   "reading": "Borikan Ngan Chang"
   },
   "บริการงานช่างอลูมิเนียม": {
-   "gloss": "aluminium fabrication service"
+   "gloss": "aluminium fabrication service",
+   "reading": "Borikan Ngan Chang Aluminiam"
   },
   "บริการซักผ้า": {
    "gloss": "laundry service"
@@ -2179,7 +2307,8 @@
    "reading": "Borikan Tham Wisa"
   },
   "บริการน้ำแร่ฟรี": {
-   "gloss": "free mineral water"
+   "gloss": "free mineral water",
+   "reading": "Borikan Nam Rae Fri"
   },
   "บริการบัญชี": {
    "gloss": "accounting service"
@@ -2225,7 +2354,8 @@
    "reading": "Borikan Ap Nam Tat Khon"
   },
   "บริการเช่าชุดราตรี": {
-   "gloss": "evening gown hire"
+   "gloss": "evening gown hire",
+   "reading": "Borikan Chao Chut Ratri"
   },
   "บริการแก๊ส": {
    "gloss": "gas service",
@@ -2234,6 +2364,9 @@
   "บริการแก๊สหุงต้ม": {
    "gloss": "cooking gas service",
    "reading": "Borikan Kaet Hung Tom"
+  },
+  "บริการแปลภาษามืออาชีพ": {
+   "reading": "Borikan Plae Phasa Mue Achip"
   },
   "บริการแอร์": {
    "gloss": "air-con service",
@@ -2346,6 +2479,9 @@
    "gloss": "calendars",
    "reading": "Patithin"
   },
+  "ปฏิทินงานวัด เทศกาล": {
+   "reading": "Patithin Ngan Wat Thetsakan"
+  },
   "ประกอบจักรยาน": {
    "gloss": "bicycle assembly",
    "reading": "Prakop Chakkrayan"
@@ -2385,14 +2521,16 @@
    "reading": "Pa Yang Motoesai"
   },
   "ปรับรูปหน้า": {
-   "gloss": "facial contouring"
+   "gloss": "facial contouring",
+   "reading": "Prap Rup Na"
   },
   "ปรับสมดุลกล้ามเนื้อ": {
    "gloss": "muscle balancing",
    "reading": "Prap Somdun Klam Nuea"
   },
   "ปรับแต่งรถ": {
-   "gloss": "vehicle tuning"
+   "gloss": "vehicle tuning",
+   "reading": "Prap Taeng Rot"
   },
   "ปรับโครงหน้า": {
    "gloss": "facial structure adjustment",
@@ -2471,7 +2609,8 @@
    "gloss": "accounting advice"
   },
   "ปรึกษาวีซ่า": {
-   "gloss": "visa consultancy"
+   "gloss": "visa consultancy",
+   "reading": "Prueksa Wisa"
   },
   "ปลอกกลึง": {
    "gloss": "turned bushings",
@@ -2502,16 +2641,20 @@
    "gloss": "neck pain"
   },
   "ปวดคอบ่าเรื้อรัง": {
-   "gloss": "chronic neck and shoulder pain"
+   "gloss": "chronic neck and shoulder pain",
+   "reading": "Puat Kho Ba Ruearang"
   },
   "ปวดหลัง": {
-   "gloss": "back pain"
+   "gloss": "back pain",
+   "reading": "Puat Lang"
   },
   "ปวดเข่า": {
-   "gloss": "knee pain"
+   "gloss": "knee pain",
+   "reading": "Puat Khao"
   },
   "ปวดไหล่": {
-   "gloss": "shoulder pain"
+   "gloss": "shoulder pain",
+   "reading": "Puat Lai"
   },
   "ปอกหมอน": {
    "gloss": "pillowcases",
@@ -2579,7 +2722,11 @@
    "reading": "Pak Am"
   },
   "ปักเสื้อ": {
-   "gloss": "shirt embroidery"
+   "gloss": "shirt embroidery",
+   "reading": "Pak Suea"
+  },
+  "ปักเสื้อนักเรียน": {
+   "reading": "Pak Suea Nakrian"
   },
   "ปั้มเค": {
    "gloss": "PT (PTT) station",
@@ -2625,7 +2772,8 @@
    "gloss": "carpet laying"
   },
   "ป้ายฉลากสินค้า": {
-   "gloss": "product label signs"
+   "gloss": "product label signs",
+   "reading": "Pai Chalak Sinkha"
   },
   "ป้ายฉลุ": {
    "gloss": "cut-out signs",
@@ -2650,7 +2798,8 @@
    "reading": "Pai Satikkoe Sithru"
   },
   "ป้ายหาเสียง": {
-   "gloss": "campaign signs"
+   "gloss": "campaign signs",
+   "reading": "Pai Ha Siang"
   },
   "ป้ายอิงค์เจ็ท": {
    "gloss": "inkjet signs",
@@ -2668,10 +2817,12 @@
    "reading": "Pai Khotsana"
   },
   "ป้ายโลหะ": {
-   "gloss": "metal signs"
+   "gloss": "metal signs",
+   "reading": "Pai Loha"
   },
   "ป้ายไฟ": {
-   "gloss": "illuminated signs"
+   "gloss": "illuminated signs",
+   "reading": "Pai Fai"
   },
   "ป้ายไฟระบบโซล่าเซลล์": {
    "gloss": "solar-powered illuminated signs",
@@ -2749,6 +2900,9 @@
   },
   "ผ้าปู": {
    "gloss": "bed linen"
+  },
+  "ผ้าฝ้าย": {
+   "reading": "Pha Fai"
   },
   "ผ้ายันต์": {
    "gloss": "yantra cloth",
@@ -2845,7 +2999,8 @@
    "reading": "Phim Offset"
   },
   "พิมพ์เสื้อผ้า": {
-   "gloss": "garment printing"
+   "gloss": "garment printing",
+   "reading": "Phim Sueapha"
   },
   "พิมพ์แบรนด์": {
    "gloss": "brand printing",
@@ -2866,7 +3021,8 @@
    "gloss": "teeth whitening"
   },
   "ฟันปลอม": {
-   "gloss": "dentures"
+   "gloss": "dentures",
+   "reading": "Fan Palom"
   },
   "ฟันเทียม": {
    "gloss": "false teeth"
@@ -2878,6 +3034,10 @@
   "ฟิลม์": {
    "gloss": "film",
    "reading": "Film"
+  },
+  "ฟิลเลอร์": {
+   "reading": "Finloe",
+   "gloss": "filler"
   },
   "ฟิวเจอร์บอร์ด": {
    "gloss": "corrugated plastic board",
@@ -2899,6 +3059,9 @@
   "ภาษีเงินได้บุคคลธรรมดา": {
    "gloss": "personal income tax",
    "reading": "Phasi Ngoen Dai Bukkhon Thammada"
+  },
+  "มอเตอร์": {
+   "reading": "Motoe"
   },
   "มอเตอร์ประตูรีโมท": {
    "gloss": "remote gate motors",
@@ -2939,6 +3102,9 @@
   "มอเตอร์ไซต์เช่า": {
    "gloss": "motorcycle hire",
    "reading": "Motoesai Chao"
+  },
+  "มินิไซต์": {
+   "reading": "Mini Sai"
   },
   "มือถือ": {
    "gloss": "mobile phones"
@@ -3010,6 +3176,9 @@
   "รถจักรยานญี่ปุ่น": {
    "gloss": "Japanese bicycles",
    "reading": "Rot Chakkrayan Yipun"
+  },
+  "รถจักรยานยนต์": {
+   "gloss": "motorbike"
   },
   "รถจักรยานยนต์มือ1": {
    "gloss": "brand-new motorcycles",
@@ -3091,6 +3260,9 @@
    "gloss": "aluminium carts",
    "reading": "Rot Khen Aluminiam"
   },
+  "รถเช่า": {
+   "gloss": "car & bike rental"
+  },
   "รถเช่าขับเที่ยวเอง": {
    "gloss": "self-drive car hire",
    "reading": "Rot Chao Khap Thiao Eng"
@@ -3110,6 +3282,9 @@
   "รถไต่ดอย": {
    "gloss": "hill-climb vehicles",
    "reading": "Rot Tai Doi"
+  },
+  "รองเท้าแฟชั่น": {
+   "reading": "Rongthao Faechan"
   },
   "ระบบทรานเฟอร์ซับมิชั่น": {
    "gloss": "transfer and sublimation systems",
@@ -3137,6 +3312,10 @@
   "รักษาตาสุนัข": {
    "gloss": "canine eye treatment"
   },
+  "รักษาฝ้า กระ": {
+   "reading": "Raksa Fa Kra",
+   "gloss": "melasma and freckle treatment"
+  },
   "รักษาฟัน": {
    "gloss": "dental treatment"
   },
@@ -3162,11 +3341,18 @@
    "gloss": "exotic pet treatment",
    "reading": "Raksa Satliang Phiset"
   },
+  "รักษาสิว": {
+   "reading": "Raksa Sio",
+   "gloss": "acne treatment"
+  },
   "รักษาสุนัข": {
    "gloss": "dog treatment"
   },
   "รักษาหมา": {
    "gloss": "dog treatment"
+  },
+  "รักษาแผลเป็น": {
+   "gloss": "scar treatment"
   },
   "รักษาแมว": {
    "gloss": "cat treatment"
@@ -3281,7 +3467,11 @@
    "reading": "Rap Tat Suea Kraprong"
   },
   "รับติดตั้งไฟส่องสว่าง": {
-   "gloss": "lighting installation taken"
+   "gloss": "lighting installation taken",
+   "reading": "Rap Tittang Fai Song Sawang"
+  },
+  "รับถ่ายภาพ": {
+   "gloss": "photo session"
   },
   "รับทำกระจก": {
    "gloss": "glazing taken",
@@ -3296,7 +3486,8 @@
    "reading": "Rap Tham Ngan Thuapai"
   },
   "รับทำงานเหล็ก": {
-   "gloss": "steelwork taken"
+   "gloss": "steelwork taken",
+   "reading": "Raptham Ngan Lek"
   },
   "รับทำงานเหล็กทุกชนิด": {
    "gloss": "all steelwork taken",
@@ -3370,7 +3561,8 @@
    "reading": "Rap Fak Satliang"
   },
   "รับฝากเลี้ยง": {
-   "gloss": "boarding taken"
+   "gloss": "boarding taken",
+   "reading": "Rap Fakliang"
   },
   "รับฝากแมว": {
    "gloss": "cat boarding"
@@ -3405,7 +3597,8 @@
    "reading": "Rap Sang Tham Foenichoe"
   },
   "รับส่งซักอบรีด": {
-   "gloss": "laundry pick-up and delivery"
+   "gloss": "laundry pick-up and delivery",
+   "reading": "Rap Song Sak Op Rit"
   },
   "รับออกแบบพิมพ์หนังสือ": {
    "gloss": "book design and printing",
@@ -3438,7 +3631,11 @@
    "reading": "Rap Kae Song Pha"
   },
   "รับแต่งหน้า": {
-   "gloss": "make-up done"
+   "gloss": "make-up done",
+   "reading": "Rap Taeng Na"
+  },
+  "รับแปลเอกสาร": {
+   "reading": "Rap Plae Ekkasan"
   },
   "รัานซักอบรีด": {
    "gloss": "wash, dry and press shop",
@@ -3457,7 +3654,8 @@
    "gloss": "guttering"
   },
   "รางน้ำฝน": {
-   "gloss": "rain gutters"
+   "gloss": "rain gutters",
+   "reading": "Rang Nam Fon"
   },
   "รางน้ำฝนตก​ตนเลส": {
    "gloss": "stainless rain gutters",
@@ -3481,13 +3679,15 @@
    "gloss": "by the piece"
   },
   "รายวัน": {
-   "gloss": "by the day"
+   "gloss": "by the day",
+   "reading": "Rai Wan"
   },
   "ราวบันได": {
    "gloss": "stair railings"
   },
   "ราวระเบียง": {
-   "gloss": "balcony railings"
+   "gloss": "balcony railings",
+   "reading": "Rao Rabiang"
   },
   "รำไทย": {
    "gloss": "Thai dance"
@@ -3508,9 +3708,16 @@
    "gloss": "graduation photos",
    "reading": "Rup Rap Parinya"
   },
+  "รูปวีซ่า": {
+   "reading": "Rup Wisa"
+  },
   "รูปวีซ่ารูปพาสปอร์ต": {
    "gloss": "visa and passport photos",
    "reading": "Rup Wisa Rup Phatsapot"
+  },
+  "ร้อยไหม": {
+   "reading": "Roi Mai",
+   "gloss": "thread lift"
   },
   "ร้านขายกระดาษ": {
    "gloss": "paper shop"
@@ -3635,10 +3842,12 @@
    "gloss": "stationery shop"
   },
   "ร้านเช่าชุด": {
-   "gloss": "dress hire shop"
+   "gloss": "dress hire shop",
+   "reading": "Ran Chao Chut"
   },
   "ร้านเช่าชุดแฟนซี": {
-   "gloss": "fancy dress hire shop"
+   "gloss": "fancy dress hire shop",
+   "reading": "Ran Chao Chut Faensi"
   },
   "ร้านเช่ารถมอเตอร์ไซค์": {
    "gloss": "motorcycle hire shop",
@@ -3664,6 +3873,10 @@
   },
   "ลดปวด": {
    "gloss": "pain relief"
+  },
+  "ลบรอยสัก": {
+   "reading": "Lop Roi Sak",
+   "gloss": "tattoo removal"
   },
   "ลับคมกรรไกร": {
    "gloss": "scissor and blade sharpening",
@@ -3712,7 +3925,8 @@
    "gloss": "film developing"
   },
   "ล้างรูปภาพ": {
-   "gloss": "photo developing"
+   "gloss": "photo developing",
+   "reading": "Lang Rup Phap"
   },
   "ล้างเลนท์": {
    "gloss": "lens cleaning",
@@ -3755,6 +3969,9 @@
    "gloss": "tax planning",
    "reading": "Wang Phaen Phasi"
   },
+  "วีซ่า": {
+   "reading": "Wisa"
+  },
   "วีซ่าคู่มั่น": {
    "gloss": "fiancé visas",
    "reading": "Wisa Khu Man"
@@ -3762,6 +3979,13 @@
   "วีซ่าต่างประเทศ": {
    "gloss": "foreign visas",
    "reading": "Wisa Tang Prathet"
+  },
+  "วีซ่าอเมริกา": {
+   "reading": "Wisa Amerika"
+  },
+  "วีซ่าเกษียณ": {
+   "reading": "Wisa Kasian",
+   "gloss": "retirement visa"
   },
   "วีซ่าไปนอก": {
    "gloss": "visas for going abroad",
@@ -3796,6 +4020,9 @@
   "ศูนย์ดูแลคนชรา": {
    "gloss": "elderly care centre",
    "reading": "Sun Dulae Khon Chara"
+  },
+  "ศูนย์ดูแลผู้สูงอายุ": {
+   "reading": "Sun Dulae Phu Sung Ayu"
   },
   "ศูนย์ทันตสาธารณสุขระหว่างประเทศ": {
    "gloss": "international dental public health centre",
@@ -3904,6 +4131,9 @@
   "สตูดิโอถ่ายภาพ": {
    "gloss": "photo studio"
   },
+  "สตูดิโอพัฒนาเว็บสองภาษา": {
+   "reading": "Satudio Phatthana Wep Song Phasa"
+  },
   "สถานีวิทยุ": {
    "gloss": "radio stations",
    "reading": "Sathani Witthayu"
@@ -3924,11 +4154,15 @@
    "gloss": "SmartHeart (pet food brand)",
    "reading": "Samat Hat"
   },
+  "สมุดรายชื่อเชียงใหม่ เชียงราย": {
+   "reading": "Samut Rai Chue Chiang Mai Chiang Rai"
+  },
   "สระไดร์": {
    "gloss": "wash and blow-dry"
   },
   "สอนดนตรีไทย": {
-   "gloss": "teaches Thai music"
+   "gloss": "teaches Thai music",
+   "reading": "Son Dontrithai"
   },
   "สอนรำไทย": {
    "gloss": "teaches Thai dance"
@@ -3989,10 +4223,12 @@
    "gloss": "law office"
   },
   "สิ่งพิมพ์": {
-   "gloss": "printed matter"
+   "gloss": "printed matter",
+   "reading": "Sing Phim"
   },
   "สื่อสิ่งพิมพ์": {
-   "gloss": "print media"
+   "gloss": "print media",
+   "reading": "Sue Sing Phim"
   },
   "สื่อโฆษณา": {
    "gloss": "advertising media",
@@ -4087,6 +4323,9 @@
    "gloss": "dialysis patient transport",
    "reading": "Song Phupuai Fok Tai"
   },
+  "ส่งพัสดุ": {
+   "reading": "Song Phatsadu"
+  },
   "ส่งเสริมสุขภาพจิต": {
    "gloss": "mental health promotion"
   },
@@ -4108,7 +4347,8 @@
    "gloss": "general books"
   },
   "หนังสือพิมพ์": {
-   "gloss": "newspapers"
+   "gloss": "newspapers",
+   "reading": "Nangsue Phim"
   },
   "หนังสือรุ่น": {
    "gloss": "yearbooks"
@@ -4140,6 +4380,9 @@
    "gloss": "IV vitamin drip",
    "reading": "Yot Witamin IV"
   },
+  "หลอดไฟ": {
+   "gloss": "lamp"
+  },
   "หัวจดหมาย": {
    "gloss": "letterheads",
    "reading": "Hua Chotmai"
@@ -4155,7 +4398,8 @@
    "gloss": "work rooms"
   },
   "ห้องประชุม": {
-   "gloss": "meeting rooms"
+   "gloss": "meeting rooms",
+   "reading": "Hong Prachum"
   },
   "ห้องเสื้อ": {
    "gloss": "dressmaking atelier",
@@ -4198,7 +4442,8 @@
    "reading": "Ok Rot Motoesai"
   },
   "ออกแบบทรงผม": {
-   "gloss": "hair design"
+   "gloss": "hair design",
+   "reading": "Okbaep Song Phom"
   },
   "ออกแบบท่าเต้น": {
    "gloss": "choreography"
@@ -4277,10 +4522,12 @@
    "reading": "Alai Rot Chakkrayanyon"
   },
   "อะไหล่เครื่องทำความเย็น": {
-   "gloss": "refrigeration parts"
+   "gloss": "refrigeration parts",
+   "reading": "Alai Khrueang Tham Khwam Yen"
   },
   "อะไหล่เครื่องใช้ไฟฟ้า": {
-   "gloss": "appliance parts"
+   "gloss": "appliance parts",
+   "reading": "Alai Khrueangchai Faifa"
   },
   "อะไหล่เตาแก๊ส": {
    "gloss": "gas stove parts",
@@ -4323,14 +4570,16 @@
    "reading": "At Phap Dichithan"
   },
   "อัดรูป": {
-   "gloss": "photo printing"
+   "gloss": "photo printing",
+   "reading": "At Rup"
   },
   "อัดรูปดิจิตอล": {
    "gloss": "digital photo printing",
    "reading": "At Rup Dichithan"
   },
   "อัดรูปด้วยกระดาษ": {
-   "gloss": "paper photo printing"
+   "gloss": "paper photo printing",
+   "reading": "At Rup Duai Kradat"
   },
   "อัดรูปฟิลม์สไลด์": {
    "gloss": "film and slide printing",
@@ -4466,7 +4715,8 @@
    "reading": "Upakon Ngan Sin"
   },
   "อุปกรณ์งานแต่งงาน": {
-   "gloss": "wedding equipment"
+   "gloss": "wedding equipment",
+   "reading": "Upakon Ngan Taengngan"
   },
   "อุปกรณ์จักรยาน": {
    "gloss": "bicycle equipment"
@@ -4617,10 +4867,12 @@
    "reading": "Khrueang Banthuek Sanyan DVR"
   },
   "เครื่องประดับ": {
-   "gloss": "jewellery"
+   "gloss": "jewellery",
+   "reading": "Khrueang Pradap"
   },
   "เครื่องประดับเช่า": {
-   "gloss": "jewellery hire"
+   "gloss": "jewellery hire",
+   "reading": "Khrueang Pradap Chao"
   },
   "เครื่องฝึกพูด": {
    "gloss": "speech training devices"
@@ -4654,7 +4906,8 @@
    "gloss": "audio equipment"
   },
   "เครื่องเสียงห้องประชุม": {
-   "gloss": "conference audio"
+   "gloss": "conference audio",
+   "reading": "Khrueangsiang Hong Prachum"
   },
   "เครื่องแฟกซ์": {
    "gloss": "fax machines",
@@ -4693,34 +4946,43 @@
    "reading": "Chia Rim"
   },
   "เชาเครื่องประดับ": {
-   "gloss": "jewellery hire"
+   "gloss": "jewellery hire",
+   "reading": "Chao Khrueang Pradap"
   },
   "เชียร์ลึดเดอร์": {
    "gloss": "cheerleader kit"
   },
   "เช่าชุด": {
-   "gloss": "dress hire"
+   "gloss": "dress hire",
+   "reading": "Chao Chut"
   },
   "เช่าชุดงานพรอม": {
-   "gloss": "prom dress hire"
+   "gloss": "prom dress hire",
+   "reading": "Chao Chut Ngan Phrom"
   },
   "เช่าชุดพรอม": {
-   "gloss": "prom dress hire"
+   "gloss": "prom dress hire",
+   "reading": "Chao Chut Phrom"
   },
   "เช่าชุดราตรี": {
-   "gloss": "evening gown hire"
+   "gloss": "evening gown hire",
+   "reading": "Chao Chut Ratri"
   },
   "เช่าชุดล้านนา": {
-   "gloss": "Lanna dress hire"
+   "gloss": "Lanna dress hire",
+   "reading": "Chao Chutlanna"
   },
   "เช่าชุดสูท": {
-   "gloss": "suit hire"
+   "gloss": "suit hire",
+   "reading": "Chao Chut Suite"
   },
   "เช่าชุดเพื่อนเจ้าสาว": {
-   "gloss": "bridesmaid dress hire"
+   "gloss": "bridesmaid dress hire",
+   "reading": "Chao Chut Phuean Chaosao"
   },
   "เช่าชุดแต่งงาน": {
-   "gloss": "wedding dress hire"
+   "gloss": "wedding dress hire",
+   "reading": "Chao Chuttaengngan"
   },
   "เช่าชุดแฟนตาซี": {
    "gloss": "fancy dress hire"
@@ -4774,7 +5036,8 @@
    "gloss": "gas stoves"
   },
   "เติมน้ำฟรี": {
-   "gloss": "free water refill"
+   "gloss": "free water refill",
+   "reading": "Toem Nam Fri"
   },
   "เติมน้ำยาแอร์บ้าน": {
    "gloss": "household air-con regassing",
@@ -4788,6 +5051,9 @@
   },
   "เติมแก๊ส": {
    "gloss": "gas refilling"
+  },
+  "เต็นท์": {
+   "reading": "Ten"
   },
   "เต้นท์": {
    "gloss": "tents and marquees",
@@ -4920,6 +5186,9 @@
    "gloss": "ceilings",
    "reading": "Phedan"
   },
+  "เฟอร์นิเจอร์": {
+   "reading": "Foenichoe"
+  },
   "เมทัลชีท": {
    "gloss": "metal sheet roofing",
    "reading": "Metan Chit"
@@ -4936,6 +5205,9 @@
   },
   "เย็บเสื้อผ้า": {
    "gloss": "clothes sewing"
+  },
+  "เร็ว โฮสต์ถูก ย้ายง่าย": {
+   "reading": "Reo Hot Thuk Yai Ngai"
   },
   "เลซอร์": {
    "gloss": "laser",
@@ -4963,6 +5235,9 @@
   "เวชศาสตร์ฟื้นฟู": {
    "gloss": "rehabilitation medicine",
    "reading": "Wetchasat Fuenfu"
+  },
+  "เว็บดีไซน์": {
+   "reading": "Wep Disai"
   },
   "เศียรบรมครู": {
    "gloss": "master-teacher heads (ritual)",
@@ -4995,7 +5270,8 @@
    "reading": "Suea Kitchakam"
   },
   "เสื้อกีฬา": {
-   "gloss": "sports shirts"
+   "gloss": "sports shirts",
+   "reading": "Suea Kila"
   },
   "เสื้อคอกลม": {
    "gloss": "round-neck shirts",
@@ -5022,11 +5298,15 @@
   "เสื้อผ้าสตรี": {
    "gloss": "women's clothing"
   },
+  "เสื้อผ้าสาวอวบอ้วน": {
+   "reading": "Sueapha Sao Uap Uan"
+  },
   "เสื้อผ้าสุนัข-แมว": {
    "gloss": "dog and cat clothes"
   },
   "เสื้อผ้าแฟชั่น": {
-   "gloss": "fashion clothing"
+   "gloss": "fashion clothing",
+   "reading": "Sueapha Faechan"
   },
   "เสื้อยืด": {
    "gloss": "T-shirts",
@@ -5060,11 +5340,15 @@
    "gloss": "building contracting"
   },
   "เหล็กดัด": {
-   "gloss": "wrought iron, security grilles"
+   "gloss": "wrought iron, security grilles",
+   "reading": "Lek Dat"
   },
   "เอกซเรย์ฟ้น": {
    "gloss": "dental X-ray",
    "reading": "Eksare Fan"
+  },
+  "เอกสาร": {
+   "reading": "Ekkasan"
   },
   "เอสเพรสโซ่": {
    "gloss": "espresso",
@@ -5083,7 +5367,8 @@
    "reading": "Kae Blok"
   },
   "แก้กระโปรง": {
-   "gloss": "skirt alterations"
+   "gloss": "skirt alterations",
+   "reading": "Kae Kraprong"
   },
   "แก้ซิบ": {
    "gloss": "zip repair",
@@ -5110,11 +5395,15 @@
    "gloss": "waist alterations"
   },
   "แก้ไขผ้า": {
-   "gloss": "garment alterations"
+   "gloss": "garment alterations",
+   "reading": "Kae Khai Pha"
   },
   "แก้ไขวีซ่าไม่ผ่าน": {
    "gloss": "refused visa remedies",
    "reading": "Kaekhai Wisa Mai Phan"
+  },
+  "แก้ไขเสื้อผ้า": {
+   "reading": "Kae Khai Sueapha"
   },
   "แก้ไซส์": {
    "gloss": "resizing",
@@ -5150,6 +5439,12 @@
   "แก๊สหุงต้ม": {
    "gloss": "cooking gas"
   },
+  "แก๊สโครมาโทกราฟี": {
+   "reading": "Kaet Khromathokrafi"
+  },
+  "แจ้งที่พัก ตม.30": {
+   "reading": "Chaeng Thi Phak To Mo 30"
+  },
   "แต่งขน": {
    "gloss": "grooming"
   },
@@ -5167,7 +5462,8 @@
    "gloss": "preparing the body"
   },
   "แต่งหน้าเจ้าสาว": {
-   "gloss": "bridal make-up"
+   "gloss": "bridal make-up",
+   "reading": "Taeng Na Chaosao"
   },
   "แทงค์น้ำ": {
    "gloss": "water tanks",
@@ -5237,6 +5533,9 @@
    "gloss": "fax",
    "reading": "Faek"
   },
+  "แรงงานเมียนมา": {
+   "gloss": "Myanmar workers"
+  },
   "แลกเปลี่ยนมอเตอร์ไซค์": {
    "gloss": "motorcycle trade-in",
    "reading": "Laekplian Motoesai"
@@ -5248,6 +5547,9 @@
   "และงานตรวจสอบบัญชี": {
    "gloss": "and audit work",
    "reading": "Lae Ngan Truatsop Banchi"
+  },
+  "แอปในไลน์": {
+   "reading": "Aep Nai Lai"
   },
   "แอร์ขนาดเล็ก": {
    "gloss": "small air-con units",
@@ -5297,7 +5599,8 @@
    "gloss": "roof framing"
   },
   "โครงเหล็ก": {
-   "gloss": "steel frames"
+   "gloss": "steel frames",
+   "reading": "Khrong Lek"
   },
   "โคเวิร์คกิ้งสเปซ": {
    "gloss": "coworking space",
@@ -5325,6 +5628,10 @@
   },
   "โต๊ะสำนักงาน": {
    "gloss": "office desks"
+  },
+  "โบท็อกซ์": {
+   "reading": "Bothok",
+   "gloss": "botox"
   },
   "โบว์ชัวร์": {
    "gloss": "brochures",
@@ -5417,7 +5724,8 @@
    "reading": "O Khaloe"
   },
   "ใช้เช่าชุดทักซิโด": {
-   "gloss": "tuxedo hire"
+   "gloss": "tuxedo hire",
+   "reading": "Chai Chao Chut Thak Si Do"
   },
   "ใบกำกับภาษี": {
    "gloss": "tax invoices",
@@ -5430,6 +5738,9 @@
   "ใบส่งของ": {
    "gloss": "delivery notes"
   },
+  "ใบอนุญาตทำงาน": {
+   "reading": "Bai Anuyat Thamngan"
+  },
   "ใบเสร็จ": {
    "gloss": "receipts",
    "reading": "Bai Set"
@@ -5439,7 +5750,8 @@
    "reading": "Bai Plio"
   },
   "ใส่ฟัน": {
-   "gloss": "fitting false teeth"
+   "gloss": "fitting false teeth",
+   "reading": "Sai Fan"
   },
   "ใส่ยางยืด": {
    "gloss": "elastic fitting",
@@ -5484,7 +5796,8 @@
    "reading": "Khai Lan"
   },
   "ไข่ไก่สด": {
-   "gloss": "fresh hen eggs"
+   "gloss": "fresh hen eggs",
+   "reading": "Khai Kai Sot"
   },
   "ไดคัท": {
    "gloss": "die cutting",
@@ -5503,7 +5816,8 @@
    "reading": "Tai Wai Ruearang"
   },
   "ไม้อัด": {
-   "gloss": "plywood"
+   "gloss": "plywood",
+   "reading": "Mai At"
   },
   "ไวนิล": {
    "gloss": "vinyl banner",
@@ -5518,10 +5832,49 @@
    "reading": "Sai Krong Namman Khrueang"
   }
  },
- "areas": {},
+ "areas": {
+  "กระแชง": "Krachaeng",
+  "คลองพระอุดม": "Khlong Phra Udom",
+  "คูขวาง": "Khu Khwang",
+  "จอมหมอกแก้ว": "Chom Mok Kaeo",
+  "ซอยไทยวิวัฒน์": "Soi Thai Wiwat",
+  "ท่าวังตาล": "Tha Wang Tan",
+  "ธัญบุรี": "Thanyaburi",
+  "นพรัตน์": "Noppharat",
+  "นาคอเรือ": "Na Kho Ruea",
+  "นาเกียน": "Na Kian",
+  "บางกะดี": "Bang Kadi",
+  "บางขะแยง": "Bang Khayaeng",
+  "บางปรอก": "Bang Parok",
+  "บึงกาสาม": "Bueng Ka Sam",
+  "บึงคำพร้อย": "Bueng Kham Phroi",
+  "บึงทองหลาง": "Bueng Thong Lang",
+  "บึงน้ำรักษ์": "Bueng Nam Rak",
+  "บ้านกระแชง": "Ban Krachaeng",
+  "บ้านร้องขุ่น": "Ban Rong Khun",
+  "ประชาธิปัตย์": "Prachathipat",
+  "พืชอุดม": "Phuet Udom",
+  "ม.6 ต.สันผักหวาน": "Mu 6 Tambon San Phak Wan",
+  "ยางเปียง": "Yang Piang",
+  "ระแหง": "Rahaeng",
+  "ลาดสวาย": "Lat Sawai",
+  "ลำผักกูด": "Lam Phak Kut",
+  "ลำไทร": "Lam Sai",
+  "วาวี": "Wawi",
+  "ศรีดอนชัย": "Si Don Chai",
+  "สบโขง": "Sop Khong",
+  "สวนพริกไทย": "Suan Phrik Thai",
+  "สันปูเลย": "San Pu Loei",
+  "สันผักหวาน": "San Phak Wan",
+  "แม่ทะลบ": "Mae Thalop",
+  "แม่ปูคา": "Mae Pu Kha",
+  "แม่แฝกใหม่": "Mae Faek Mai",
+  "โปงทุ่ง": "Pong Thung"
+ },
  "_note": "Hand fixes to data/trade_lexicon.json, which is generated. An entry here is glossVia=curated and overrides whatever the generator found. `gloss` is a dictionary equivalence for the word a shop writes on itself; `reading` replaces an RTGS reading the letter rules got wrong, most often where a loanword in the shared lexicon returned its English instead of how the Thai is said (ซ่อมมอเตอร์ไซค์ read as 'Som Motorcycle' rather than 'Som Motoesai'). Where the English would be a judgement about a shop rather than a translation of a word, no gloss is given.",
  "_added": {
   "2026-09-07": "WO-74. The costume and dress-hire vocabulary, 88 tags. Before this the four Lanna-costume photo studios carried ถ่ายภาพชุดล้านนา with no gloss at all, so the index held the Thai and the RTGS reading 'Thai Phap Chutlanna' and nothing an English speaker would type. Nan, 2026-09-07.",
-  "2026-09-08": "Nan, 2026-09-08: the 1,782 trade words should be translated and transliterated. Every remaining trade tag glossed by hand (1456 added, 0 revised), and 870 readings corrected — chiefly the mixed-language ones the shared loanword table produced. The lexicon went from 326 glossed of 1,782 to all 1,782."
+  "2026-09-08": "Nan, 2026-09-08: the 1,782 trade words should be translated and transliterated. Every remaining trade tag glossed by hand (1456 added, 0 revised), and 870 readings corrected — chiefly the mixed-language ones the shared loanword table produced. The lexicon went from 326 glossed of 1,782 to all 1,782.",
+  "2026-12-24": "Rebuilt against the catalogue of 2026-12-24. The corpus dictionary and the loanword table had moved since 2026-09-08 and changed 146 tag and 19 area readings; 113 and 7 are put back here because the change only moved a word break, swapped in the English spelling of a loanword, or broke a syllable. 29 were wrong both ways and are corrected. New words: 33 tags and 27 areas corrected; the skin-clinic glosses are here because that record lists 15 Thai tags against 11 English ones and pairing by position put 'botox' on mole removal. Tambon spellings were compared with nameEn in data/admin_boundaries.json."
  }
 }
