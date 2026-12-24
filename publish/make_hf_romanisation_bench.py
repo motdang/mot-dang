@@ -17,6 +17,7 @@ lexicon and with the rules alone. The comparison is exact after stripping to
 """
 
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -24,9 +25,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "publish"))
 import translit  # noqa: E402
+from hf_push import out_dir  # noqa: E402
 
-OUT = ROOT / "publish" / "hf" / "romanisation-bench"
+OUT = out_dir(ROOT / "publish" / "hf" / "romanisation-bench")
+# The scores, for the page of the lexicon they measure (make_hf_rtgs_lexicon.py).
+SCORES = Path(os.environ.get("MD_HF_SCORES") or ROOT / "cache" / "hf-bench-scores.json")
 REPO_ID = "NaNoBotCo/thai-place-name-romanisation-benchmark"
 
 REF_REPO = "pythainlp/thai-romanization-dataset"
@@ -56,16 +61,17 @@ def reference():
     return out
 
 
-def name_substrings():
-    """Every Thai substring of length 2..15 that occurs in a place NAME.
+def in_names(words):
+    """Which of these words occur in a place NAME, as a Thai substring of length 2..15.
 
     A word "occurs in a place name" if it appears inside one, not if a
     segmenter chose to cut there — the segmenter is part of what is being
     measured and cannot also be the judge.
     """
-    subs = set()
+    subs, places = set(), 0
     for prov in ("cm", "cr"):
         recs = json.loads((ROOT / "data" / "canonical" / f"{prov}.json").read_text())
+        places += len(recs)
         for r in recs:
             for key in ("name", "nameTh"):
                 v = r.get(key)
@@ -75,13 +81,14 @@ def name_substrings():
                     n = len(chunk)
                     for i in range(n):
                         for j in range(i + 2, min(i + 16, n) + 1):
-                            subs.add(chunk[i:j])
-    return subs
+                            if chunk[i:j] in words:
+                                subs.add(chunk[i:j])
+    return subs, places
 
 
 def main():
     ref = reference()
-    subs = name_substrings()
+    subs, places = in_names(ref.keys())
 
     rows = []
     for thai, roman in ref.items():
@@ -122,7 +129,8 @@ def main():
                  sum(r["agree_rules_only"] for r in v))
              for k, v in slices.items()}
 
-    (OUT / "README.md").write_text(card(stats, rows))
+    (OUT / "README.md").write_text(card(stats, rows, places))
+    SCORES.write_text(json.dumps(stats, ensure_ascii=False))
     (OUT / "LICENSE").write_text(LICENCE)
 
     print(f"wrote {OUT}")
@@ -145,7 +153,7 @@ motdang.net and are contributed under the same terms.
 """
 
 
-def card(stats, rows):
+def card(stats, rows, places):
     def line(k):
         n, a, b = stats[k]
         return (f"| {k} | {n:,} | {a / n:.2%} | {b / n:.2%} | "
@@ -203,7 +211,7 @@ overall figure as understating a romaniser aimed at signage.
 ## Slices, defined
 
 - **in place names** — the word occurs as a substring (2 to 15 characters) of
-  a Thai place name in the Mot Dang catalogue of 88,161 places. Substring, not
+  a Thai place name in the Mot Dang catalogue of {places:,} places. Substring, not
   segmenter output: the segmenter is part of what is measured and cannot also
   be the judge.
 - **ร์ + consonant** — the word contains ร์ followed by a consonant, the shape

@@ -16,10 +16,15 @@ publishing: rule engines are common, the exception table is the work.
 """
 
 import json
+import os
 from pathlib import Path
 
+from hf_push import out_dir, size_category
+
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "publish" / "hf" / "rtgs-lexicon"
+OUT = out_dir(ROOT / "publish" / "hf" / "rtgs-lexicon")
+# Written by make_hf_romanisation_bench.py: {slice: [words, right with this table, right without]}
+SCORES = Path(os.environ.get("MD_HF_SCORES") or ROOT / "cache" / "hf-bench-scores.json")
 REPO_ID = "NaNoBotCo/thai-rtgs-romanisation-lexicon"
 
 LEX = json.loads((ROOT / "data" / "curated" / "rtgs_lexicon.json").read_text())
@@ -82,6 +87,8 @@ def card(recs, counts):
         "place": [("เชียงใหม่", "Chiang Mai"), ("แม่ฟ้าหลวง", "Mae Fah Luang")],
         "brand": [("ปันนา", "Punna"), ("ชมดอย", "Chomdoi")],
     }
+    n, a, b = json.loads(SCORES.read_text())["all"]
+    pn, pa, pb = json.loads(SCORES.read_text())["in place names"]
     exl = "\n".join(f"| {t} | {r} | `{c}` |"
                     for c, pairs in ex.items() for t, r in pairs)
     return f"""---
@@ -96,7 +103,7 @@ tags:
 - transliteration
 - lexicon
 size_categories:
-- n<1K
+- {size_category(len(recs))}
 configs:
 - config_name: default
   data_files: data/lexicon.jsonl
@@ -109,8 +116,8 @@ spelling, each with the reading a rule-based romaniser should use instead.
 
 This is the companion to a rule engine, not a replacement for one. The rules
 handle the regular cases; this names the irregulars. Measured: it takes the
-romaniser behind [motdang.net](https://motdang.net) from 77.51% to 79.62%
-agreement on 153,948 Thai words, and from 83.45% to 84.22% on the 21,425 of
+romaniser behind [motdang.net](https://motdang.net) from {b / n:.2%} to {a / n:.2%}
+agreement on {n:,} Thai words, and from {pb / pn:.2%} to {pa / pn:.2%} on the {pn:,} of
 them that appear in a place name — see
 [the benchmark](https://huggingface.co/datasets/NaNoBotCo/thai-place-name-romanisation-benchmark)
 and [the live romaniser](https://huggingface.co/spaces/NaNoBotCo/thai-rtgs-romaniser).
