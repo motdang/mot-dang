@@ -1,0 +1,11 @@
+#!/bin/sh
+# Refuses a commit message that credits Claude or Anthropic as an author, or carries the
+# Claude Code footer or session link. Reads only the message; people named Claude pass.
+bad=$(grep -n -i -E \
+  -e '^[[:space:]]*(co-)?(authored|developed|written|created|generated)-by:.*@anthropic\.com>?[[:space:]]*$' \
+  -e '^[[:space:]]*co-authored-by:[[:space:]]*claude (code|opus|sonnet|haiku|fable)' \
+  -e '^[^[:alnum:]]*generated with \[?claude code\]?(\(https?://[^)]*\))?[[:space:]]*$' \
+  -e '^[[:space:]]*claude-session:' "$1") || exit 0
+echo "commit refused: remove these lines from the message" >&2
+echo "$bad" >&2
+exit 1

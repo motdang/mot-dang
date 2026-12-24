@@ -25,12 +25,8 @@ if git grep -q -i -E "$CASE" "$tree"; then
 fi
 body="One snapshot of the working branch (HEAD $(git rev-parse --short=10 HEAD)), merged with main.
 
-$(git log --format='- %s' -n 30 --no-merges "$(git merge-base origin/main HEAD 2>/dev/null || echo HEAD~30)"..HEAD | head -30)
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)"
-commit=$(git commit-tree "$tree" -p origin/main -m "$title" -m "HEAD $(git rev-parse --short=10 HEAD)
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
+$(git log --format='- %s' -n 30 --no-merges "$(git merge-base origin/main HEAD 2>/dev/null || echo HEAD~30)"..HEAD | head -30)"
+commit=$(git commit-tree "$tree" -p origin/main -m "$title" -m "HEAD $(git rev-parse --short=10 HEAD)")
 br="bot/$(date +%Y%m%d-%H%M%S)-source-snapshot"
 git push -q origin "${commit}:refs/heads/${br}"
 url=$(gh pr create --base main --head "$br" --title "$title" --body "$body")
