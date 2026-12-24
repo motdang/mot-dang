@@ -2,8 +2,8 @@
 """คำบนป้าย — the words on the signs, as a Hugging Face dataset.
 
 data/trade_lexicon.json holds the vocabulary Chiang Mai and Chiang Rai name
-their own trades in: 1,782 Thai terms read off shop listings, each with an
-RTGS reading and an English gloss, plus 403 administrative place names. It
+their own trades in: Thai terms read off shop listings, each with an RTGS
+reading and an English gloss, plus the administrative place names. It
 reaches a reader today as /trades.html and as a field on a place page. This
 puts the same table where a machine can take it.
 
@@ -14,14 +14,49 @@ corpus met it. Nothing here names a business.
     python3 publish/make_hf_trade_words.py
 """
 
+import contextlib
+import io
 import json
+import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "publish" / "hf" / "trade-words"
+sys.path.insert(0, str(ROOT / "importers"))
+sys.path.insert(0, str(ROOT / "publish"))
+import build_trade_lexicon  # noqa: E402
+from hf_push import out_dir, size_category  # noqa: E402
+
+OUT = out_dir(ROOT / "publish" / "hf" / "trade-words")
 REPO_ID = "NaNoBotCo/thai-trade-words-chiang-mai"
 
-LEX = json.loads((ROOT / "data" / "trade_lexicon.json").read_text())
+
+def lexicon():
+    """The words on listings today, with the reading and gloss the place pages print.
+
+    importers/build_trade_lexicon.py counts the catalogue again, into a temporary
+    file. A word the site's own table (data/trade_lexicon.json) already has takes
+    its reading and gloss from there; a word listed since brings its own.
+    """
+    site = json.loads((ROOT / "data" / "trade_lexicon.json").read_text())
+    with tempfile.TemporaryDirectory() as tmp:
+        build_trade_lexicon.OUT = str(Path(tmp) / "lexicon.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_trade_lexicon.main()
+        now = json.loads(Path(build_trade_lexicon.OUT).read_text())
+    for t, e in now["tags"].items():
+        s = site["tags"].get(t) or {}
+        e["reading"] = s.get("reading") or e["reading"]
+        if s.get("gloss"):
+            e["gloss"], e["glossVia"] = s["gloss"], s.get("glossVia")
+    for t, e in now["areas"].items():
+        e["reading"] = (site["areas"].get(t) or {}).get("reading") or e["reading"]
+    return now
+
+
+LEX = lexicon()
+PLACES = sum(len(json.loads((ROOT / "data" / "canonical" / f"{p}.json").read_text()))
+             for p in ("cm", "cr"))
 
 
 def trade_rows():
@@ -29,8 +64,8 @@ def trade_rows():
         yield {
             "thai": thai,
             "reading": e.get("reading"),
-            "gloss": e.get("gloss"),
-            "gloss_source": e.get("glossVia"),
+            "gloss": e.get("gloss") or None,
+            "gloss_source": e.get("glossVia") or None,
             "n_places": e.get("n") or 0,
             "shelves": list(e.get("shelves") or []),
         }
@@ -91,10 +126,13 @@ Attribution to motdang.net is all we ask.
 
 
 def card(trades, areas, glossed, read, by_src, top):
+    def seen(thai):
+        return (LEX["tags"].get(thai) or {}).get("n", 0)
+
     rows = "\n".join(
         f"| {r['thai']} | {r['reading']} | {r['gloss']} | {r['n_places']:,} |"
         for r in top)
-    src = "\n".join(f"| `{k}` | {v:,} |" for k, v in
+    src = "\n".join(f"| {f'`{k}`' if k else 'no gloss yet'} | {v:,} |" for k, v in
                     sorted(by_src.items(), key=lambda kv: -kv[1]))
     return f"""---
 license: cc-by-4.0
@@ -108,7 +146,7 @@ tags:
 - rtgs
 - chiang-mai
 size_categories:
-- 1K<n<10K
+- {size_category(len(trades))}
 configs:
 - config_name: trade_words
   default: true
@@ -121,15 +159,15 @@ configs:
 
 {len(trades):,} Thai trade terms taken from the tags on business listings in
 Chiang Mai and Chiang Rai — the words the city uses for what a shop does —
-each with an RTGS reading and an English gloss. Plus {len(areas):,}
+each with an RTGS reading, and an English gloss for {"each" if glossed == len(trades) else f"{glossed:,} of them"}. Plus {len(areas):,}
 administrative place names (tambon, amphoe, city, province) with their
 readings.
 
-    ซ่อมมอเตอร์ไซค์   Som Motoesai      motorcycle repair              191 places
-    ตู้น้ำดื่มหยอดเหรียญ  Tunam Duem Yotrian coin-op drinking-water dispenser 238
+    ซ่อมมอเตอร์ไซค์   Som Motoesai      motorcycle repair              {seen("ซ่อมมอเตอร์ไซค์")} places
+    ตู้น้ำดื่มหยอดเหรียญ  Tunam Duem Yotrian coin-op drinking-water dispenser {seen("ตู้น้ำดื่มหยอดเหรียญ")}
     ฌาปนกิจสถาน       Chapanakit Sathan  crematorium
 
-Built for [motdang.net](https://motdang.net), a directory of 88,161 places in the
+Built for [motdang.net](https://motdang.net), a directory of {PLACES:,} places in the
 two provinces. Terms of this kind are absent from general Thai-English
 dictionaries: they are compound signage vocabulary, not headwords.
 
@@ -138,8 +176,8 @@ dictionaries: they are compound signage vocabulary, not headwords.
 | | |
 |---|---|
 | trade terms | {len(trades):,} |
-| with an English gloss | {glossed:,} ({glossed / len(trades):.0%}) |
-| with an RTGS reading | {read:,} ({read / len(trades):.0%}) |
+| with an English gloss | {glossed:,} ({glossed / len(trades):.1%}) |
+| with an RTGS reading | {read:,} ({read / len(trades):.1%}) |
 | administrative names | {len(areas):,} |
 
 ## Fields — `trade_words`

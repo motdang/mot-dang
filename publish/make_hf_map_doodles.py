@@ -12,9 +12,11 @@ import pathlib
 import shutil
 import subprocess
 
+from hf_push import out_dir, size_category
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "assets" / "sites" / "map-doodles"
-OUT = ROOT / "publish" / "hf" / "map-doodles"
+OUT = out_dir(ROOT / "publish" / "hf" / "map-doodles")
 
 CARD = """---
 license: cc-by-4.0
@@ -23,7 +25,7 @@ language:
 - en
 - th
 size_categories:
-- n<1K
+- %(size)s
 tags:
 - maps
 - icons
@@ -40,7 +42,7 @@ configs:
 
 # Map Doodles · ภาพวาดสำหรับแผนที่
 
-250 hand-drawn SVG map marks for places anywhere on earth: **%(landmarks)d landmarks** drawn as themselves (the Eiffel Tower, the moai of Rapa Nui, Wat Arun, the Taj Mahal…) and **%(kinds)d kinds of place** (wat, spirit house, songthaew, lighthouse, mosque, fuel station…). Made for the maps of [Mot Dang](https://motdang.net), a city guide to Chiang Mai and Chiang Rai.
+%(all)d hand-drawn SVG map marks for places anywhere on earth: **%(landmarks)d landmarks** drawn as themselves (the Eiffel Tower, the moai of Rapa Nui, Wat Arun, the Taj Mahal…) and **%(kinds)d kinds of place** (wat, spirit house, songthaew, lighthouse, mosque, fuel station…). Made for the maps of [Mot Dang](https://motdang.net), a city guide to Chiang Mai and Chiang Rai.
 
 Gallery and world map: https://motdang.net/sites/map-doodles/ · source and loader: https://github.com/NaNoBotCo/map-doodles
 
@@ -65,7 +67,7 @@ Drawings and data: CC BY 4.0, credit **"NaN · Mot Dang (motdang.net)"**. Drawn 
 
 ## ภาษาไทย
 
-ภาพวาด 250 ภาพ สำหรับวางบนแผนที่ที่ไหนก็ได้ในโลก ทำขึ้นสำหรับแผนที่ของมดแดง แต่ละภาพมีชื่อภาษาไทยและอังกฤษ แท็ก OpenStreetMap หรือรหัส Wikidata และพิกัด ใช้ได้ภายใต้สัญญาอนุญาต CC BY 4.0 โดยให้เครดิต "NaN · Mot Dang (motdang.net)"
+ภาพวาด %(all)d ภาพ สำหรับวางบนแผนที่ที่ไหนก็ได้ในโลก ทำขึ้นสำหรับแผนที่ของมดแดง แต่ละภาพมีชื่อภาษาไทยและอังกฤษ แท็ก OpenStreetMap หรือรหัส Wikidata และพิกัด ใช้ได้ภายใต้สัญญาอนุญาต CC BY 4.0 โดยให้เครดิต "NaN · Mot Dang (motdang.net)"
 """
 
 KEYS = ("id", "en", "th", "group", "region", "set", "osm", "cc", "city", "lat", "lng", "wd", "wiki")
@@ -87,7 +89,8 @@ def main():
             row = {"file_name": png.name}
             row.update({k: r.get(k) for k in KEYS})
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    n = {"landmarks": sum(r["group"] == "landmark" for r in rows), "kinds": sum(r["group"] == "kind" for r in rows)}
+    n = {"landmarks": sum(r["group"] == "landmark" for r in rows), "kinds": sum(r["group"] == "kind" for r in rows),
+         "all": len(rows), "size": size_category(len(rows))}
     (OUT / "README.md").write_text(CARD % n, encoding="utf-8")
     print("%s: %d drawings" % (OUT, len(rows)))
 

@@ -16,16 +16,20 @@ is a separate, human step; see the README this leaves behind.
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+sys.path.insert(0, str(ROOT / "publish"))
+
 import build  # noqa: E402  — the site's own helpers, so the two agree
+from hf_push import out_dir, size_category  # noqa: E402
 import provenance  # noqa: E402  — per-field receipts, same grammar as the repo
 
-OUT = ROOT / "publish" / "hf-dataset"
+OUT = out_dir(ROOT / "publish" / "hf-dataset")
 REPO_ID = "NaNoBotCo/mot-dang-chiang-mai-chiang-rai"
 
 # Channels are published exactly as llms-full.txt publishes them — same kinds,
@@ -34,7 +38,7 @@ REPO_ID = "NaNoBotCo/mot-dang-chiang-mai-chiang-rai"
 # disagree, and disagreeing with yourself is worse than either choice.
 CHANNEL_PARITY_WITH = "llms-full.txt"
 
-# attrs carries 101 different keys across the corpus — a wat has a register
+# attrs carries hundreds of different keys across the corpus — a wat has a register
 # code and a wisung date, a noodle shop has a cuisine and a wifi fee. Forcing
 # that into columns would give every row ninety-odd empty ones, so it travels
 # as a JSON string and the card says so.
@@ -55,6 +59,16 @@ def clean(v):
     return " ".join(v.split()) or None
 
 
+def live_pages():
+    """The place pages that are up, as paths, or None when no list was given.
+
+    A place reaches this file the night it joins the catalogue and gets its page
+    when the site next publishes. MD_LIVE_PAGES names a file of live paths.
+    """
+    p = os.environ.get("MD_LIVE_PAGES")
+    return set(Path(p).read_text().split()) if p and Path(p).exists() else None
+
+
 def rows():
     """Every place, in the order the site holds them.
 
@@ -62,18 +76,24 @@ def rows():
     runs enrich() over every record, and skipping it put this export one ant
     behind the site on 89 places. Same door as the pages use, or the two drift.
     """
-    data = build.load()
+    up = live_pages()
+    # One province in memory at a time, and the page-name table, which reads both
+    # files again, before either: 3.5 GB at the peak the other way round.
+    build._slug_clash()
+    provinces = build.PROVINCES
     for prov in ("cm", "cr"):
-        for r in data[prov]:
+        build.PROVINCES = [p for p in provinces if p["key"] == prov]
+        for r in build.load()[prov]:
             live, _ = build.channels(r)
             bits = build.ant_bits(r)
             srcs = r.get("sources") or []
             attrs = r.get("attrs") or {}
             prov = r.get("provenance") or {}
+            page = f"{r['province']}/p/{build.place_slug(r)}.html"
 
             yield {
                 "id": r["id"],
-                "url": f"{build.BASE}{r['province']}/p/{build.place_slug(r)}.html",
+                "url": build.BASE + page if up is None or page in up else None,
                 "province": r["province"],
 
                 # Thai first, because that is how the place is called where it
@@ -135,33 +155,35 @@ def rows():
                 "attrs": json.dumps(attrs, ensure_ascii=False, sort_keys=True) if attrs else None,
                 "updated_at": r.get("updatedAt") or None,
             }
+    build.PROVINCES = provinces
 
 
 def main():
     (OUT / "data").mkdir(parents=True, exist_ok=True)
 
-    recs = list(rows())
+    # Counted as each row is written: the rows held in a second list were another
+    # gigabyte, and the Mac's memory keeper ends the largest process when it is short.
+    n = n_osm = n_pinned = n_prov = n_stated = n_derived = n_cm = 0
+    cats, ants, attrs = {}, {}, set()
     with (OUT / "data" / "places.jsonl").open("w", encoding="utf-8") as fh:
-        for rec in recs:
-            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-
-    n = len(recs)
-    n_osm = sum(1 for r in recs if r["osm_derived"])
-    n_pinned = sum(1 for r in recs if r["lat"] is not None)
-    n_prov = sum(1 for r in recs if r["provenance"])
-    n_stated = sum(len(r["fields_stated"]) for r in recs)
-    n_derived = sum(len(r["fields_derived"]) for r in recs)
-    n_cm = sum(1 for r in recs if r["province"] == "cm")
-    cats = {}
-    for r in recs:
-        for c in r["categories"]:
-            cats[c] = cats.get(c, 0) + 1
-    ants = {}
-    for r in recs:
-        ants[r["ant_rank"]] = ants.get(r["ant_rank"], 0) + 1
+        for r in rows():
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+            n += 1
+            n_osm += r["osm_derived"]
+            n_pinned += r["lat"] is not None
+            n_prov += r["provenance"] is not None
+            n_stated += len(r["fields_stated"])
+            n_derived += len(r["fields_derived"])
+            n_cm += r["province"] == "cm"
+            for c in r["categories"]:
+                cats[c] = cats.get(c, 0) + 1
+            ants[r["ant_rank"]] = ants.get(r["ant_rank"], 0) + 1
+            if r["attrs"]:
+                attrs.update(json.loads(r["attrs"]))
+    n_attrs = len(attrs)
 
     (OUT / "README.md").write_text(
-        card(n, n_cm, n_osm, n_pinned, cats, ants, n_prov, n_stated, n_derived))
+        card(n, n_cm, n_osm, n_pinned, cats, ants, n_prov, n_stated, n_derived, n_attrs, list(r)))
     (OUT / "LICENSE").write_text(licence_text())
 
     print(f"wrote {OUT}")
@@ -177,6 +199,31 @@ def main():
     print()
     print("  not pushed. to push:")
     print(f"    python3 publish/hf_push.py {OUT} {REPO_ID}")
+
+
+# Each column's type, for the page's YAML. Hugging Face otherwise reads the types off
+# the first rows, and blurb_th is empty until row 8,871: it was taken for an empty
+# column and the whole table failed to load (found 2026-12-24).
+COLUMNS = {
+    "string": ("id url province name name_th name_en geo_precision address phone website hours blurb_th blurb_en "
+               "confidence provenance attrs updated_at").split(),
+    "float64": ["lat", "lng"], "int64": ["ant_rank", "ant_max"], "bool": ["featured", "landmark", "osm_derived"],
+    "list": "categories subcategories ant_bits source_types fields_stated fields_derived".split(),
+}
+RECORDS = {"channels": ("kind", "value"), "sources": ("type", "ref", "fetched")}
+
+
+def features(columns):
+    out = []
+    for c in columns:
+        if c in RECORDS:
+            out += [f"  - name: {c}", "    list:"]
+            out += [x for k in RECORDS[c] for x in (f"    - name: {k}", "      dtype: string")]
+        elif c in COLUMNS["list"]:
+            out += [f"  - name: {c}", "    list: string"]
+        else:
+            out += [f"  - name: {c}", f"    dtype: {next(t for t, cs in COLUMNS.items() if c in cs)}"]
+    return "\n".join(out)
 
 
 def cat_table(cats):
@@ -216,7 +263,7 @@ Attribution to {build.BASE} is all we ask.
 """
 
 
-def card(n, n_cm, n_osm, n_pinned, cats, ants, n_prov, n_stated, n_derived):
+def card(n, n_cm, n_osm, n_pinned, cats, ants, n_prov, n_stated, n_derived, n_attrs, columns):
     return f"""---
 license: other
 license_name: cc-by-4.0-compilation-odbl-1.0-map-fields
@@ -226,7 +273,7 @@ language:
   - en
 pretty_name: "มดแดง Mot Dang — Chiang Mai & Chiang Rai City Directory"
 size_categories:
-  - 10K<n<100K
+  - {size_category(n)}
 task_categories:
   - text-retrieval
   - question-answering
@@ -245,6 +292,9 @@ configs:
     data_files:
       - split: train
         path: data/places.jsonl
+dataset_info:
+  features:
+{features(columns)}
 ---
 
 # มดแดง Mot Dang — Chiang Mai & Chiang Rai city directory
@@ -284,7 +334,7 @@ column here is empty rather than false where nobody holds the hours.
 | field | type | what it is |
 |---|---|---|
 | `id` | string | stable identifier |
-| `url` | string | the place's own page on {build.BASE.rstrip('/').replace('https://', '')} |
+| `url` | string | the place's own page on {build.BASE.rstrip('/').replace('https://', '')}; null until the page is up |
 | `province` | string | `cm` (Chiang Mai) or `cr` (Chiang Rai) |
 | `name` `name_th` `name_en` | string | as called on the ground; Thai is primary |
 | `categories` `subcategories` | list[string] | see the table below |
@@ -300,7 +350,7 @@ column here is empty rather than false where nobody holds the hours.
 | `provenance` | string (JSON) | where each FIELD came from — see below |
 | `fields_stated` `fields_derived` | list[string] | the same table, split so you can filter on it |
 | `osm_derived` | bool | **true = this row carries ODbL.** See Licence |
-| `attrs` | string (JSON) | 101 possible keys; a wat has `watCode`, a shop has `cuisine` |
+| `attrs` | string (JSON) | {n_attrs} possible keys; a wat has `watCode`, a shop has `cuisine` |
 | `updated_at` | string | ISO date |
 
 `attrs` is a JSON string rather than a column per key, because the key set is
