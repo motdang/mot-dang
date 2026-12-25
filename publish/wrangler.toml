@@ -140,7 +140,7 @@ database_id = "15b25cdc-8cc1-4c85-9c2f-96d7c697dea1"
 MAILING_LIST_LIVE = "true"
 # THE 14-DAY EXPERIMENT (publish/offer.js). Off outside these dates, off when EXP
 # is not "on", and off within a minute when search-count's EXP says "off".
-EXP = "on"
+EXP = "off"   # since 2026-12-14, by its own stop rule
 EXP_FROM = "2026-12-13T00:00:00Z"
 EXP_UNTIL = "2026-12-27T00:00:00Z"
 # The check past the day's ceiling (searchday.js): the Turnstile widget's public

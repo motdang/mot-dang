@@ -82,6 +82,7 @@ import { shareSense } from "./sharesense.js";
 import { toHttps, sendToRules, askCrawler, askWork, record } from "./edge_gate.js";
 import { accessPass } from "./crawlpay.js";
 import { searchGate } from "./searchgate.js";
+import { openDoor, OPEN_PATH } from "./readers.js";
 import { passDoor, PASS_PATH } from "./searchday.js";
 export { toHttps };
 import { accounts } from "./accounts.js";
@@ -1309,6 +1310,9 @@ async function serve(request, env, ctx) {
   /* The check a search asks for past the day's ceiling (searchday.js). */
   if (url.pathname === PASS_PATH)
     return passDoor(request, env, url);
+  /* A reader's browser opens the search past the day's rows (readers.js). */
+  if (url.pathname === OPEN_PATH)
+    return openDoor(request, env, url);
   /* What people tap on /find, and whether they come back (findlearn.js). */
   if (url.pathname === "/api/find")
     return findSense(request, env, classify);

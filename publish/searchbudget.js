@@ -11,7 +11,8 @@
  *   lean     past 100%, or while the database says it is overloaded: one read
  *            of 4,000 rows for the words, kept for six hours; filters, orders
  *            and pages are worked out from it in the Worker (leanRun)
- *   static   past the hard limit: no database; the page links the files
+ *   static   past the hard limit: no database; the page links the files. The last
+ *            tenth of that limit is for readers (readers.js, from READ_FROM)
  *
  * Nobody is asked for a check and nobody is turned away before "static".
  *
