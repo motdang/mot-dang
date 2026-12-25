@@ -161,12 +161,20 @@ def main():
     paired = {}
     for r in recs:
         a = r.get("attrs") or {}
-        tt = [t.strip() for t in (a.get("tradeTags") or []) if isinstance(t, str) and t.strip()]
+        tt = a.get("tradeTags") or []
         te = a.get("tradeTagsEn") or []
-        for i, t in enumerate(tt):
+        # The two lists pair by position only when they are the same length. On
+        # 2026-12-25 seventeen records had fewer English tags than Thai ones, and
+        # position put 'suits' on ตัดชุดตามแฟชั่น.
+        if len(te) != len(tt):
+            te = [None] * len(tt)
+        for t, e in zip(tt, te):
+            if not isinstance(t, str) or not t.strip():
+                continue
+            t = t.strip()
             count[t] += 1
-            if i < len(te) and isinstance(te[i], str) and te[i].strip():
-                paired.setdefault(t, te[i].strip())
+            if isinstance(e, str) and e.strip():
+                paired.setdefault(t, e.strip())
 
     thes = load(os.path.join(ROOT, "data", "search_thesaurus.json")).get("groups") or []
     th_en = {}
